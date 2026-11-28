@@ -37,7 +37,7 @@ MAV_LIFT_MAX = 4.   # MAV lift never scales a class's own MAV thrust past this (
 MAX_AIR_FADE = 64.  # fade exponent ceiling in thick air (x**64 is nil below the cap)
 DENSITY_RATE = 1.  # largest change in smoothed density per second (no step when the nearest planet changes)
 # Density knots between the thick-air top and the atmosphere top (docs/PLANETARY-FLIGHT.md 5.1a):
-# with the defaults 1 km / 12 km they fall at 1, 3, 8 and 12 km.
+# with the defaults 500 / 3500 u they fall at 500, 1040, 2408 and 3500 u.
 DENSITY_KNOTS = ((0., 1.), (.18, .6), (.636, .15), (1., 0.))
 
 
@@ -61,8 +61,8 @@ class Air:
     # altitude only while the engines work (lever out of coast or any strafe input), so coasting glides on the
     # wings or falls; 'always' is the original D2; 'off' leaves gravity to the pilot. True/False mean always/off.
     compensation: object = 'off'  # lift trim (user 2026-10-19) replaces it by default
-    thick_top: float = 1000.    # u above sea level; density 1 below
-    top: float = 12000.         # u above sea level; density 0 above
+    thick_top: float = 500.     # u above sea level; density 1 below
+    top: float = 3500.          # u above sea level; density 0 above
 
     def __post_init__(self):
         mode = {True: 'always', False: 'off'}.get(self.compensation, self.compensation)
@@ -133,14 +133,18 @@ def gravity_multiplier(distance, radius):
 
 # User 2026-10-21: gravity was felt 78k u out, since the native falloff (radius/d)^4 never reaches 0. The game has
 # no orbits, so we imagine orbital velocity at the atmosphere top: gravity ends there, airless planets included (same
-# altitude), easing out over the last GRAVITY_FADE u so crossing it is no jolt.
+# altitude), easing out over the last min(GRAVITY_FADE, 0.25 * air.top) u so crossing it is no jolt.
 GRAVITY_FADE = 2000.
 
 
 def gravity_fade(altitude, air):
-    """1 below the fade band, easing to 0 at the atmosphere top (altitudes above sea level)."""
+    """1 below the fade band, easing to 0 at the atmosphere top (altitudes above sea level).
+
+    The fade band scales as the top quarter of air.top, capped at GRAVITY_FADE (2000 u at 12000 u, 875 u at 3500 u).
+    """
     if altitude >= air.top:return 0.
-    start = air.top-min(GRAVITY_FADE, max(0., air.top))
+    fade = min(GRAVITY_FADE, 0.25*max(0., air.top))
+    start = air.top-fade
     if altitude <= start:return 1.
     u = (air.top-altitude)/(air.top-start)
     return u*u*(3.-2.*u)

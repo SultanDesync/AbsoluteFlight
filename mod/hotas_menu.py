@@ -84,7 +84,7 @@ AI_SECTIONS=(('ai-header','ENEMY PILOTS',('ai-pilots','ai-readability','ai-later
              ('ai-shield-recharge-header','NPC SHIELDS',('ai-shield-recharge','ai-shield-delay-scale','ai-shield-refill-scale')))
 AI_CONTROLS=tuple(k for _,_,keys in AI_SECTIONS for k in keys)
 PENDING='pending live test'
-G_CONTROLS=('g-effects-enabled','g-blackout-controls','g-tolerance-up','g-tolerance-down','g-tolerance-lateral',
+G_CONTROLS=('g-effects-enabled','vr-g-effects','g-blackout-controls','g-tolerance-up','g-tolerance-down','g-tolerance-lateral',
             'g-tolerance-forward','g-onset','g-recovery','g-unit-scale')
 CRASH_CONTROLS=('crash-damage','crash-safe-speed','crash-damage-per-us','crash-glancing','crash-break-speed','crash-disable-speed')
 ALARM_CONTROLS=('alarm-sounds','alarm-voice-volume','alarm-lights')
@@ -517,7 +517,7 @@ def throttle_controls():
 
 
 def route_controls(route):
-    if route=='flight-model':return ['flight-controls-enabled','vr-experimental','vr-flat-input','vr-desk-input','vr-menu-pointer','vr-menu-mouse','vr-quick-menu-hud','flight-model','sultan-coupled','sultan-power-modes']
+    if route=='flight-model':return ['flight-controls-enabled','vr-experimental','vr-flat-input','vr-desk-input','vr-menu-pointer','vr-menu-mouse','vr-quick-menu-hud','flight-model','sultan-coupled','sultan-power-modes','sultan-engine-audio']
     if route=='flight-axes':
         return (['turn-rate-scale','strafe-authority','launch-control']+[c.id for c in CONTROLS if any(c.id==f'bind-{ch}-axis' or c.id.startswith(ch+'-') for ch,_ in AXIS_CHANNELS)]
                 +throttle_controls())

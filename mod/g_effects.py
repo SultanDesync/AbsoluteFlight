@@ -26,28 +26,36 @@ class GEffects:
         self.failed = False; self.hud_thread = None; self.last = None
 
     # ----- install / restore (runtime thread, under the runtime lock like _install) -----
-    def ready_to_install(self, values, patches_installed, flight_thread, base, read=C.string_at):
+    def ready_to_install(self, values, patches_installed, flight_thread, base, read=C.string_at, vr=False):
         if self.lanes is not None or self.failed: return False
         if not values.get('g-effects-enabled') or values.get('flight-model') != 'sultan':
             self.reason = 'off'; return False
         if not patches_installed: self.reason = 'waiting for flight'; return False
-        if int.from_bytes(read(base+nv.VR_MODE_GLOBAL, 4), 'little'):
-            self.reason = 'VR display (flat only)'; return False
+        is_vr = bool(vr or int.from_bytes(read(base+nv.VR_MODE_GLOBAL, 4), 'little'))
+        if is_vr and not (values.get('vr-experimental') and values.get('vr-g-effects')):
+            self.reason = 'VR display (G-effects in VR off)'; return False
         if not self.hud_thread:
             self.reason = 'waiting for HUD frame'; return False
-        for lane, rva in nv.SITES.items():
+        sites = {**nv.SITES, **nv.FLASH_SITES} if is_vr else nv.SITES
+        for lane, rva in sites.items():
             if read(base+rva, 5) != nv.original_call(rva):
                 self.reason = 'native code changed'; self.failed = True
                 self.log(f'G effects refused: {lane} call site {rva:#x} is not the original call'); return False
         return True
 
-    def install(self, pm, pid, base, tick_function, pilot_address, write_code, allocate_near):
+    def install(self, pm, pid, base, tick_function, pilot_address, write_code, allocate_near, vr=False):
         lanes = {}
         try:
             for lane, rva in nv.SITES.items():
                 cave = allocate_near(pm.process_handle, base+rva)  # retired for reuse after a verified uninstall
-                lanes[lane] = nv.Lane(lane, base, cave, tick_function, pilot_address, allow_combat=True)
+                kind = 'critical' if (vr and lane == 'greyout') else lane
+                lanes[lane] = nv.Lane(kind, base, cave, tick_function, pilot_address, allow_combat=True)
                 lanes[lane].write_code()
+            if vr:
+                for lane, rva in nv.FLASH_SITES.items():
+                    cave = allocate_near(pm.process_handle, base+rva)
+                    lanes[lane] = nv.FlashLane(lane, base, cave, tick_function, pilot_address, allow_combat=True)
+                    lanes[lane].write_code()
             for lane in lanes.values():
                 write_code(pm, pid, lane.site, lane.original, lane.patch); lane.installed = True
         except BaseException as error:
@@ -78,10 +86,11 @@ class GEffects:
         return results
 
     # ----- per tick (runtime thread) -----
-    def tick(self, values, dt, now_tick, acceleration_body, identity):
+    def tick(self, values, dt, now_tick, acceleration_body, identity, vr=False):
         """acceleration_body: commanded (right, up, forward) u/s^2, or None outside Sultan flight.
         identity: (app, ship, attachment). Returns the effects dict (control scale for the caller)."""
-        on = bool(values.get('g-effects-enabled') and values.get('flight-model') == 'sultan')
+        vr_allowed = bool(values.get('vr-experimental') and values.get('vr-g-effects'))
+        on = bool(values.get('g-effects-enabled') and values.get('flight-model') == 'sultan' and (not vr or vr_allowed))
         if not on and self.strain.crash:
             # T93 crash blackout with G effects off: the mod HUD fade only (native lanes stay off).
             if self.lanes:
@@ -100,14 +109,43 @@ class GEffects:
         if self.lanes:
             app, ship, attachment = identity
             for lane in self.lanes.values(): lane.set_identity(app, ship, attachment)
-            active = effects['greyout'] > .001 or effects['tunnel'] > .001 or effects['fade'] > .001
-            grey = self.lanes['greyout']; native_grey = grey.snapshot()['native'][1]
-            ok_grey = 0. <= native_grey <= 1.
-            grey.publish(now_tick, (max(effects['greyout'], native_grey if ok_grey else 0.), 0.), active)
-            # The periphery and fade are drawn in the mod HUD (flight_hud.tunnel_layers): the native
-            # vignette is a VR comfort shape (user, 2026-10-17). Native radii only mask the scene
-            # black once the fade is complete and pass through otherwise.
-            self.lanes['vignette'].publish(now_tick, nv.BLACK_VIGNETTE, effects['fade'] >= .999)
+            active = effects['greyout'] > .001 or effects['tunnel'] > .001 or effects['fade'] > .001 or effects['red'] > .001
+            grey = self.lanes['greyout']; native_x, native_y = grey.snapshot()['native']
+            ok_x = 0. <= native_x <= 1.; ok_y = 0. <= native_y <= 1.
+            grey_val = max(effects['greyout'], native_y if ok_y else 0.)
+            if grey.lane == 'critical':
+                red_tint = max(effects['red'] * nv.VR_CRITICAL_RED, native_x if ok_x else 0.)
+                grey.publish(now_tick, (red_tint, grey_val), active)
+            else:
+                grey.publish(now_tick, (grey_val, 0.), active)
+            if vr:
+                # VR shader runs Critical -> Flash -> Vignette -> Filmic tonemap + sRGB.
+                # NEVER close vignette when red > 0 because Vignette multiplies Flash after it.
+                red = min(1., max(0., effects['red']))
+                fade = 1. if (effects['blackout'] and effects['fade'] >= .999) else min(1., max(0., effects['fade']))
+                if red > .001:
+                    self.lanes['vignette'].publish(now_tick, nv.NATIVE_VIGNETTE, False)
+                elif fade >= .999:
+                    self.lanes['vignette'].publish(now_tick, nv.BLACK_VIGNETTE, True)
+                elif effects['tunnel'] > .001:
+                    radii = nv.vr_tunnel_radii(effects['tunnel'], self.lanes['vignette'].snapshot()['native'])
+                    self.lanes['vignette'].publish(now_tick, radii, True)
+                else:
+                    self.lanes['vignette'].publish(now_tick, nv.NATIVE_VIGNETTE, False)
+                polarity = 1. if self.strain.red else min(1., max(0., self.strain.redout))
+                r, g, b = (c * polarity for c in nv.VR_REDOUT_RGB)
+                alpha = min(1., fade + (1. - fade) * nv.VR_REDOUT_WASH * red)
+                flash_cmd = (r, g, b, alpha)
+                for name in nv.FLASH_SITES:
+                    if name in self.lanes:
+                        self.lanes[name].publish(now_tick, flash_cmd, red > .001 or fade > .001)
+            else:
+                # The periphery and fade are drawn in the mod HUD (flight_hud.tunnel_layers): the native
+                # vignette is a VR comfort shape (user, 2026-10-17). Native radii only mask the scene
+                # black once the fade is complete and pass through otherwise.
+                self.lanes['vignette'].publish(now_tick, nv.BLACK_VIGNETTE, effects['fade'] >= .999)
+                for name in nv.FLASH_SITES:
+                    if name in self.lanes: self.lanes[name].disable()
         return effects
 
     def status(self):

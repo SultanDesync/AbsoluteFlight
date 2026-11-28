@@ -4,8 +4,9 @@ The native cockpit readout shows signed speed along the nose only, which hides s
 in Newtonian flight. This draws, in the ship HUD's own full-surface NanoVG frame (T64:
 RenderHeadsUp calls NGui_RenderFrame at 0x9D7E97):
 - total speed |v| large, with forward speed, lever target and lateral/vertical drift small;
-- a prograde marker where the ship is moving, a retrograde marker where it is moving away
-  from, and an edge arrow towards prograde when neither is on screen;
+- a green prograde marker where the ship is moving, a red/coral inverted retrograde marker where
+  it is moving away from, and an edge arrow towards prograde (green when forward/sideways,
+  red/coral when velocity is in the rear hemisphere) when neither is on screen;
 - a Sultan boost heat gauge right of the reticle: hot zone band (boost strongest), relight tick,
   fill that turns amber in the hot zone and red when overheated;
 - a G meter below the reticle: total G, and a ring sized to the pilot's tolerance with a dot where
@@ -60,12 +61,13 @@ NEAR_W=2.**-16
 EDGE_MARGIN=.07  # of frame height, keeps markers clear of the frame edge
 # Close to the native cockpit HUD: soft white text, NMS amber accent, faint dark halo.
 COLORS={'text':(.94,.95,.93,.92),'dim':(.85,.88,.86,.62),'prograde':(.62,.96,.78,.9),
-        'retrograde':(.98,.72,.24,.92),'shadow':(0,0,0,.35),
+        'retrograde':(1.,.36,.28,.92),'shadow':(0,0,0,.35),
         'target':(.78,.64,1.,.92),'track':(.85,.88,.86,.16),'hotzone':(.98,.72,.24,.26),'heat':(.98,.72,.24,.92),'overheat':(1.,.3,.22,.95),
         'band':(.62,.96,.78,.22),'window':(.98,.72,.24,.55),'go':(.22,.85,.54,.95)}  # T93 purge: burn band, ignition window, forward arrow
 
 
-DAZE_RED=(.55,.02,.02)  # crash daze periphery colour (user 2026-10-25: a redout rather than a blackout)
+DAZE_RED=(.55,.02,.02)  # crash daze / redout onset periphery colour (user 2026-10-25: a redout rather than a blackout)
+REDOUT_LOCK=(.42,.01,.01)  # opaque deep crimson at full negative G-lock
 DAZE_WASH=.16  # alpha of the red wash over the whole frame at full daze
 PURGE_SPAN=5.  # s across the purge graph: 2 s of trail behind now, 3 s of band ahead
 PURGE_NOW=.4   # share of the graph width left of now
@@ -216,14 +218,15 @@ def layout(sample,camera,width,height,show_readout=True,show_marker=True):
                         'vertical':_dot(velocity,up),'target':target}
     if not show_marker or camera is None or speed<MIN_MARKER_SPEED:return out
     m=direction_marker(tuple(v/speed for v in velocity),camera,width,height)
-    if m is not None:out['markers'].append({'front':('prograde',),'behind':('retrograde',),'edge':('edge',)}[m[0]]+m[1:])
+    if m is not None:out['markers'].append({'front':('prograde',),'behind':('retrograde',),'edge':('edge',),'edge-behind':('edge-behind',)}[m[0]]+m[1:])
     return out
 
 
 def direction_marker(d,camera,width,height):
     """Screen marker for unit world direction d: ('front', x, y) where it is on screen ahead,
-    ('behind', x, y) where -d is on screen ahead, else ('edge', x, y, angle) pointing the way to
-    turn towards d; None when no direction is defined."""
+    ('behind', x, y) where -d is on screen ahead, else ('edge', x, y, angle) when w >= 0 or
+    ('edge-behind', x, y, angle) when w < 0, pointing the way to turn towards d; None when no
+    direction is defined."""
     axes,fov,k,aspect=camera
     X,Y,w=project(d,axes,fov,k,aspect)
     margin=EDGE_MARGIN*height
@@ -240,10 +243,10 @@ def direction_marker(d,camera,width,height):
     dx,dy=X*width/2,-Y*height/2
     if math.hypot(dx,dy)<1e-6:return None
     ex,ey=edge_point(dx,dy,width,height,margin)
-    return ('edge',ex,ey,math.atan2(dy,dx))
+    return ('edge-behind' if w<0 else 'edge',ex,ey,math.atan2(dy,dx))
 
 
-TARGET_MARKERS={'front':'target','behind':'target-behind','edge':'target-edge'}
+TARGET_MARKERS={'front':'target','behind':'target-behind','edge':'target-edge','edge-behind':'target-edge'}
 
 
 def target_readout(sample,camera,width,height,max_age_ms=SAMPLE_MAX_AGE_MS):
@@ -373,12 +376,10 @@ class HudPainter:
         self._disc(ctx,x,y,max(1.5,.012*height*self.scale),'prograde')
 
     def retrograde(self,ctx,x,y,h):
-        r=.0085*h*self.scale;c=r*.7071
+        r=.0085*h*self.scale
         def draw():
             self._circle(ctx,x,y,r)
-            self._poly(ctx,[(x-c,y-c),(x+c,y+c)]);self._poly(ctx,[(x-c,y+c),(x+c,y-c)])
-            for ang in (math.pi/2,math.pi*7/6,math.pi*11/6):
-                self._poly(ctx,[(x+r*math.cos(ang),y-r*math.sin(ang)),(x+1.9*r*math.cos(ang),y-1.9*r*math.sin(ang))])
+            self._poly(ctx,[(x-r,y),(x-2.2*r,y)]);self._poly(ctx,[(x+r,y),(x+2.2*r,y)]);self._poly(ctx,[(x,y+r),(x,y+1.9*r)])
         self._shape(ctx,'retrograde',self._line(h),draw)
 
     def edge(self,ctx,x,y,angle,h,color='prograde'):
@@ -708,15 +709,21 @@ class HudPainter:
                 self.label(ctx,x,y+i*.04*h,f"{label}: {r['speed']:.0f} u/s  FWD {r['forward']:+.0f}",.026*h,'text',fonts[name])
 
     def tunnel(self,ctx,layers,width,height,blackout=False,red=0.):
-        """tunnel_layers() plan, or the whole frame black. Each ring layer is one simple polygon: the
-        frame (overdrawn so its edges stay off screen) with a slit below the ellipse into the ellipse
+        """tunnel_layers() plan, or the whole frame black/crimson. Each ring layer is one simple polygon:
+        the frame (overdrawn so its edges stay off screen) with a slit below the ellipse into the ellipse
         traced the other way, so the hole needs no path winding call. The slit sits in the dark. red 0..1
-        (crash daze, g_strain.daze): the periphery turns dark red and a faint red wash covers the frame."""
+        (negative-G redout or crash daze): turns the periphery dark red with a soft red wash on onset,
+        and opaque deep crimson at full negative G-lock."""
         a=self.api;color=self.tunnel_color
-        if blackout:layers=[(0.,1.)]
-        red=0. if blackout else min(1.,max(0.,float(red)))
-        color[0]=DAZE_RED[0]*red;color[1]=DAZE_RED[1]*red;color[2]=DAZE_RED[2]*red
-        if red>0.:layers=[(0.,DAZE_WASH*red)]+list(layers)
+        red=min(1.,max(0.,float(red)))
+        fade=max((alpha for r,alpha in layers if r<=.5),default=0.)
+        if blackout or fade>=.999:
+            layers=[(0.,1.)]
+            color[0],color[1],color[2]=(REDOUT_LOCK[i]*red for i in range(3))
+        else:
+            rgb=tuple((DAZE_RED[i]+(REDOUT_LOCK[i]-DAZE_RED[i])*fade)*red for i in range(3))
+            color[0],color[1],color[2]=rgb
+            if red>0.:layers=[(0.,DAZE_WASH*red)]+list(layers)
         pad=4.;cx,cy=width/2,height/2;n=TUNNEL_SEGMENTS;k=tunnel_stretch(width,height)
         for r,alpha in layers:
             color[3]=alpha;a['nvgBeginPath'](ctx);a['nvgFillColor'](ctx,C.addressof(color))
@@ -755,6 +762,7 @@ class HudPainter:
             kind=marker[0]
             if kind=='prograde':self.prograde(ctx,marker[1],marker[2],height)
             elif kind=='retrograde':self.retrograde(ctx,marker[1],marker[2],height)
+            elif kind=='edge-behind':self.edge(ctx,marker[1],marker[2],marker[3],height,'retrograde')
             else:self.edge(ctx,marker[1],marker[2],marker[3],height)
         if plan['readout'] is not None:
             if fonts is not None:self.compare(ctx,plan['readout'],width,height,fonts)

@@ -19,6 +19,7 @@ Safety model, unchanged from the validated flights:
   auto-boost) is not: throttle hands over to it and the stick axes stay live.
 Reloading the mod shuts the previous instance down first; the game keeps running.
 """
+import collections
 import ctypes as C
 import dataclasses
 import json
@@ -79,6 +80,7 @@ import planetary_flight
 import ditch_purge
 import ship_condition
 import ship_alarms
+from engine_audio import EngineAudioController,EVENT_IDS
 import crash_damage
 from lift_trim import LiftTrim
 from hotas_page import CONTROLS_PAGE,NativeMenu,NativeOptions,Strings
@@ -216,6 +218,8 @@ class AbsoluteHOTAS(Mod):
         retained.append((self,self.translation_callback))
         self.store.listeners.append(self._settings_changed)
         self.buttons.on_power=self._select_power
+        self.pending_power_notice=collections.deque(maxlen=4)
+        self.power_notifier=None;self.power_notifier_failed=False
         self.head=None
         try:
             self.head=HeadTracker(int(_internal.BASE_ADDRESS),self.store.values,log=self.log)
@@ -231,6 +235,8 @@ class AbsoluteHOTAS(Mod):
         # T95: ship alarms (cues on the worker, native sound/engine/lights on the flight thread).
         self.alarms=ship_alarms.ShipAlarms();self.native_alarms=None;self.native_alarms_failed=False
         self.alarms_drained=0;self.alarm_eject=False
+        self.engine_audio=None;self.engine_audio_controller=EngineAudioController(self.store.values)
+        self.engine_audio_events=collections.deque(maxlen=16);self.engine_audio_failed=False
         self.voice_player=None;self.voice_player_failed=False  # T99: rendered purge lines (mod/voice_player.py)
         self.aim_draw=threading.local()
         for name,adapter in (('aim solution',self.aiming),('pip presentation',self.pip_presentation)):
@@ -304,6 +310,13 @@ class AbsoluteHOTAS(Mod):
                     self.crash_damage.disable()
                 elif 'crash-damage' in changed and not values.get('crash-damage',False):
                     self.crash_damage_failed=False
+            if any(key in ('sultan-engine-audio','flight-model') for key in changed):
+                if not (values.get('sultan-engine-audio',False) and values.get('flight-model')=='sultan'):
+                    if getattr(self,'engine_audio',None) is not None:self.engine_audio.disable()
+                    if getattr(self,'engine_audio_events',None) is not None:self.engine_audio_events.clear()
+                    if getattr(self,'engine_audio_controller',None) is not None:self.engine_audio_controller.reset()
+                    if 'sultan-engine-audio' in changed and not values.get('sultan-engine-audio',False):
+                        self.engine_audio_failed=False
 
     # NPC guns receive a private behavior row only for their positively matched player target.
     @manual_hook('AbsoluteHOTASAIGun',offset=0x174FAE0,
@@ -537,6 +550,8 @@ class AbsoluteHOTAS(Mod):
             # qualified metadata without racing any of its native consumers.
             self._refresh_newtonian_fixture(ship)
             self._alarms_frame(ship)
+            self._engine_audio_frame(ship)
+            self._power_notice_frame(ship)
             if getattr(self,'ship_damage_pending',None)=='away':self._damage_abandoned_ship()
             # T93: a held Eject runs the native eject here, on the flight thread outside UpdateControlled.
             request=getattr(self,'eject_request',None)
@@ -855,6 +870,15 @@ class AbsoluteHOTAS(Mod):
         geffects=getattr(self,'geffects',None)
         if geffects is not None and geffects.lanes:
             results['g_effects']=geffects.uninstall(self.pm,os.getpid(),self._external_write_code,retire=retire_block)
+        ea=getattr(self,'engine_audio',None)
+        if ea is not None:
+            ea.disable()
+            try:
+                results['engine_audio']={'site':ea.restore(self._external_write_code,self.pm,os.getpid())}
+                if restored(results['engine_audio']):
+                    ea.retire(retire_block)
+                    self.engine_audio=None;self.engine_audio_failed=False
+            except BaseException as error:results['engine_audio']=repr(error)
         flat=getattr(self,'vr_input',None)
         if flat is not None:  # T125: the game's own VR branches go back before the axis patches do
             try:
@@ -880,7 +904,8 @@ class AbsoluteHOTAS(Mod):
             raise RuntimeError('Additive rotation restoration failed: '+repr(additive_error)) from additive_error
         if isinstance(results.get('newtonian'),str):raise RuntimeError('Newtonian restoration failed: '+results['newtonian'])
         if (self.newtonian_failed or self.mav is not None or self.patches is not None
-                or getattr(self,'aim_slowdown',None) is not None or getattr(self,'crash_damage',None) is not None):
+                or getattr(self,'aim_slowdown',None) is not None or getattr(self,'crash_damage',None) is not None
+                or getattr(self,'engine_audio',None) is not None):
             raise RuntimeError('Owned patches remain unrestored: '+str(results))
         self.installed_ship=0
         return results
@@ -1520,6 +1545,101 @@ class AbsoluteHOTAS(Mod):
             if self.native_alarms is not None:self.native_alarms.release()
             if getattr(self,'voice_player',None) is not None:self.voice_player.hush()
         except BaseException as error:self.log('ship alarms shutdown failed: '+repr(error))
+
+    # ---------- Feature #1: Sultan thrust engine audio (mod/engine_audio.py, tools/native_engine_audio.py) ----------
+    def _ensure_engine_audio(self,recovering):
+        if getattr(self,'engine_audio',None) is not None or getattr(self,'engine_audio_failed',False):return
+        v=self.store.values
+        if not (v.get('sultan-engine-audio') and v.get('flight-model')=='sultan'):return
+        if self.patches is None or recovering or not self.active or self.stopping.is_set() or self.pm is None:return
+        lock=getattr(self,'uninstall_lock',None)
+        if lock is None:lock=self.uninstall_lock=threading.Lock()
+        with lock:
+            if getattr(self,'engine_audio',None) is not None or getattr(self,'engine_audio_failed',False):return
+            if not self.active or self.stopping.is_set() or self.patches is None or recovering or self.pm is None:return
+            bridge=None
+            try:
+                from native_roll_patch import allocate_near,retire_block
+                from native_engine_audio import NativeEngineAudio,SITE_RVA
+                base=int(_internal.BASE_ADDRESS)
+                tick_fn=C.cast(K.GetTickCount64,C.c_void_p).value
+                cave=allocate_near(self.pm.process_handle,base+SITE_RVA)
+                bridge=NativeEngineAudio(base,cave,tick_fn,pm=self.pm,pid=os.getpid())
+                self.engine_audio=bridge
+                bridge.install(self._external_write_code,self.pm,os.getpid())
+                self.log(f'engine audio cave installed at {cave:#x}')
+            except BaseException as error:
+                self.engine_audio_failed=True
+                self.log('engine audio unavailable: '+repr(error))
+                if bridge is not None:
+                    bridge.disable()
+                    try:
+                        if bridge.restore(self._external_write_code,self.pm,os.getpid()) is True:
+                            bridge.retire(retire_block)
+                            self.engine_audio=None
+                    except BaseException as restore_error:
+                        self.log('engine audio restore failed: '+repr(restore_error))
+
+    def _update_engine_audio(self,dt,tick,reason,recovering):
+        v=self.store.values
+        controller=getattr(self,'engine_audio_controller',None)
+        bridge=getattr(self,'engine_audio',None)
+        events=getattr(self,'engine_audio_events',None)
+        enabled_setting=bool(v.get('sultan-engine-audio') and v.get('flight-model')=='sultan')
+        consumer=getattr(self,'flight_consumer',None)
+        latest=consumer.latest if consumer is not None else {}
+        condition=getattr(consumer,'condition',None)
+        engines_out=bool(condition is not None and condition.engines_out)
+        ditched=bool(engines_out or self._crash_ditching())
+        record=self._flight_record(tick) if enabled_setting else None
+        applied=bool(record is not None and record['applied'] and record['reason']==planetary_hud.REASON_APPLIED)
+        sultan_live=bool(enabled_setting and self.active and not self.stopping.is_set() and not recovering
+                         and self.patches is not None and self.installed_ship==self.block.ship and self.block.ship
+                         and reason is None and latest.get('admitted') and applied and not ditched)
+        if not sultan_live:
+            if controller is not None:controller.step(None,0.,False,dt,False)
+            if bridge is not None:bridge.disable()
+            if (not enabled_setting or ditched) and events is not None:events.clear()
+            return
+        if controller is None:return
+        out=controller.step(latest.get('acceleration_body'),latest.get('forward_authority',0.),
+                            bool(latest.get('boost_active')),dt,True)
+        if bridge is not None:
+            ship_audio=bridge.ship_audio_object(self.block.ship)
+            bridge.publish(tick,out['rtpc'],ship_audio,enabled=bool(ship_audio))
+        if events is not None and out['events']:
+            for name in out['events']:events.append(name)
+
+    def _engine_audio_frame(self,ship):
+        """Flight thread, after ship Update: drain edge thrust/boost one-shots onto [ship+0x6268]."""
+        events=getattr(self,'engine_audio_events',None)
+        if not events:return
+        bridge=getattr(self,'engine_audio',None)
+        v=self.store.values
+        condition=getattr(getattr(self,'flight_consumer',None),'condition',None)
+        if (bridge is None or not v.get('sultan-engine-audio') or v.get('flight-model')!='sultan'
+                or (condition is not None and condition.engines_out)):
+            events.clear();return
+        try:
+            ship_audio=bridge.ship_audio_object(ship)
+            if not ship_audio:events.clear();return
+            while events:
+                name=events.popleft()
+                event_id=EVENT_IDS.get(name)
+                if event_id:bridge.post_event(event_id,ship_audio)
+        except BaseException as error:
+            self.hook_errors+=1;self.log('engine audio frame failed: '+repr(error))
+
+    def _engine_audio_status(self):
+        controller=getattr(self,'engine_audio_controller',None)
+        bridge=getattr(self,'engine_audio',None)
+        return {
+            'enabled':bool(self.store.values.get('sultan-engine-audio',False)),
+            'installed':bool(bridge is not None and bridge.installed),
+            'failed':bool(getattr(self,'engine_audio_failed',False)),
+            **(controller.status() if controller is not None else {}),
+            **(bridge.snapshot() if bridge is not None else {}),
+        }
 
     def _ditch_active(self,v):
         """Ditch at sea on, or turned off while the ship is still wet: the native sea-as-ground push would
@@ -2536,12 +2656,13 @@ class AbsoluteHOTAS(Mod):
                             else 'native conflict' if now<fault_until else None)
                     geffects=getattr(self,'geffects',None)
                     if geffects is not None and geffects.ready_to_install(self.store.values,self.patches is not None and not recovering,
-                                                                          self.pilot_boundary.thread,int(_internal.BASE_ADDRESS)):
+                                                                          self.pilot_boundary.thread,int(_internal.BASE_ADDRESS),vr=vr):
                         from native_roll_patch import allocate_near
                         geffects.install(self.pm,os.getpid(),int(_internal.BASE_ADDRESS),C.cast(K.GetTickCount64,C.c_void_p).value,
-                                         C.addressof(self.block)+24,self._external_write_code,allocate_near)
+                                         C.addressof(self.block)+24,self._external_write_code,allocate_near,vr=vr)
                     self._ensure_newtonian(now,piloting and not recovering and not self.stopping.is_set()
                                            and self.installed_ship==self.block.ship)
+                    self._ensure_engine_audio(recovering)
                     if self.patches is not None and not recovering and piloting:
                         # T125: only with the axis patches in and the flight thread there to take the writes.
                         self._vr_input_step(vr_on and bool(self.store.values.get('flight-controls-enabled')))
@@ -2642,8 +2763,8 @@ class AbsoluteHOTAS(Mod):
                         accel=latest.get('acceleration_body') if latest.get('admitted') and reason is None and applied else None
                         manager=q(_internal.BASE_ADDRESS+APP_GLOBAL)
                         g_scale=geffects.tick(self.store.values,dt,tick,accel,
-                                              (manager,self.block.ship,q(manager+0x72cfe8) if manager else 0))['control']
-                        if vr:g_scale=1.  # T125: nothing shows the strain in a headset, so it must not take the controls
+                                              (manager,self.block.ship,q(manager+0x72cfe8) if manager else 0),vr=vr)['control']
+                        if vr and not (vr_on and self.store.values.get('vr-g-effects') and geffects.lanes):g_scale=1.  # T125: nothing shows the strain in a headset, so it must not take the controls
                         if g_scale<1.:values=tuple(v if c=='throttle' else v*g_scale for c,v in zip(MAILBOX_ORDER,values))
                     if control_share<1.:values=tuple(v*control_share for v in values)
                     if condition is not None and condition.falling:  # the wreck tumbles as it falls (user 2026-10-25)
@@ -2654,6 +2775,7 @@ class AbsoluteHOTAS(Mod):
                         values=(0.,)*6;armed=False;recovering=True;reason='reacquiring player ship'
                     if getattr(self,'agent_test',None) is None:
                         self.box.publish(values,tick,enabled=armed and self.patches is not None,ttl_ms=100)
+                    self._update_engine_audio(dt,tick,reason,recovering)
                     # Keys and mouse also serve the quick menu, dialogs and pause menu, so they need
                     # only focus and no HOTAS menu or capture; flight actions need active piloting.
                     try:self._touchdown(now,reason is None)
@@ -2760,6 +2882,7 @@ class AbsoluteHOTAS(Mod):
                                  'player_recovery':getattr(self,'pilot_recovery',None),
                                  'buttons':sorted(self.buttons.state.held),'key_output':self.buttons.key_status(),'g':self.geffects.status(),'vr':self._vr_status(),
                                  'crash_damage':self._crash_damage_status(),'ship_alarms':self.alarms.status() if getattr(self,'alarms',None) else None,
+                                 'engine_audio':self._engine_audio_status(),
                                  'head_tracking':self.head.status() if self.head is not None else {'state':'not initialized'}}
                     try:(DATA/'hotas-status.json').write_text(json.dumps(self.status,indent=1),encoding='utf-8')
                     except OSError:pass
@@ -3659,8 +3782,43 @@ class AbsoluteHOTAS(Mod):
             if (not self.active or not ship or self.block.pilot_until<=K.GetTickCount64() or self._frontend()!=0
                     or C.c_ubyte.from_address(ship+0x60c8).value!=1):return
             selected=ship_power.select(ship,int(_internal.BASE_ADDRESS),request)
-            if selected is not None:self.log('ship power: '+ship_power.MODES[selected])
+            if selected is not None:
+                self.log('ship power: '+ship_power.MODES[selected])
+                queue=getattr(self,'pending_power_notice',None)
+                if queue is None:queue=self.pending_power_notice=collections.deque(maxlen=4)
+                queue.append(selected)
         except BaseException as error:self.log('ship power failed: '+repr(error))
+
+    def _power_notifier(self):
+        notifier=getattr(self,'power_notifier',None)
+        if notifier is None and not getattr(self,'power_notifier_failed',False):
+            try:
+                notifier=ship_power.PowerNotifier(int(_internal.BASE_ADDRESS))
+                if not notifier.verified:
+                    self.power_notifier_failed=True;self.log('ship power notice disabled: pin mismatch');return None
+            except BaseException as error:
+                self.power_notifier_failed=True;self.log('ship power notice unavailable: '+repr(error));return None
+            self.power_notifier=notifier
+        return notifier
+
+    def _power_notice_frame(self,ship):
+        """Flight thread, after the ship Update: post queued UI_POWER_SETTING_* notices while active in flight."""
+        queue=getattr(self,'pending_power_notice',None)
+        if not queue:return
+        try:
+            if (not self.active or not ship or ship!=self.block.ship
+                    or C.c_ubyte.from_address(ship+0x60c8).value!=1 or self._frontend()!=0):
+                queue.clear();return
+            if getattr(self,'power_notifier_failed',False):
+                queue.clear();return
+            notifier=self._power_notifier()
+            if notifier is None or not notifier.verified:
+                queue.clear();return
+            while queue:notifier.notify(queue.popleft())
+        except BaseException as error:
+            queue.clear()
+            self.hook_errors=getattr(self,'hook_errors',0)+1
+            self.log('ship power notice failed: '+repr(error))
 
     def _menu_action(self,action):
         if action=='keyboard-move-game-keys':self._move_game_keys()
@@ -3702,6 +3860,10 @@ class AbsoluteHOTAS(Mod):
             except BaseException as error:self.log('VR menu mouse stop failed: '+repr(error))
         if getattr(self,'crash_damage',None) is not None:self.crash_damage.disable()
         if getattr(self,'alarms',None) is not None:self._alarms_shutdown()
+        if getattr(self,'engine_audio',None) is not None:self.engine_audio.disable()
+        if getattr(self,'engine_audio_events',None) is not None:self.engine_audio_events.clear()
+        if getattr(self,'engine_audio_controller',None) is not None:self.engine_audio_controller.reset()
+        if getattr(self,'pending_power_notice',None) is not None:self.pending_power_notice.clear()
         if getattr(self,'aiming',None) is not None:self.aiming.reset('shutdown')
         if getattr(self,'pip_presentation',None) is not None:self.pip_presentation.clear('shutdown')
         self.aim_pip_visible=None
@@ -3754,6 +3916,7 @@ class AbsoluteHOTAS(Mod):
         if (self.patches is not None or self.mav is not None or self.newtonian is not None
                 or self.newtonian_failed or getattr(self,'aim_slowdown',None) is not None
                 or getattr(self,'crash_damage',None) is not None
+                or getattr(self,'engine_audio',None) is not None
                 or getattr(getattr(self,'rotation_validation',None),'state',None)=='restore failed'
                 or getattr(getattr(self,'additive_rotation',None),'state',None)=='restore failed'):self._uninstall()
         if self.telemetry is not None:

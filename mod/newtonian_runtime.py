@@ -147,7 +147,7 @@ class FlightConsumer:
 
     def fallback(self, reason, **extra):
         self.previous = (0., 0., 0.)
-        self.latest = {'admitted': False, 'reason': reason, **self.boost.status(), **extra}
+        self.latest = {'admitted': False, 'reason': reason, 'forward_authority': 0., **self.boost.status(), **extra}
         return 2, None
 
     def consume(self, command, profiles, native, now_tick):
@@ -224,6 +224,8 @@ class FlightConsumer:
                 water=water if owned else None, submerged=submerged, engines_out=condition.engines_out,
                 gear=native.get('gear'), clearance=native.get('clearance'), power_factor=power_factor)
             result = air.flight
+            space_tf = native.get('space_thrust_force', native['thrust_force'])
+            forward_authority = profile.authority(space_tf, 1.)[2][1]*air.engine_efficiency*power_factor
             if usable and condition.blasting(now_tick):
                 # T93: the purge's boost stage relit the thrusters; the blast throws the ship up out of the water.
                 up = planet['up']
@@ -274,8 +276,10 @@ class FlightConsumer:
                          'tick': now_tick}
         else:
             self.density.reset()
+            space_profile = profile if power_factor == 1. else replace(profile, acceleration_scale=profile.acceleration_scale*power_factor)
+            forward_authority = space_profile.authority(native['thrust_force'], 1.)[2][1]
             result = compute_acceleration(
-                profile if power_factor == 1. else replace(profile, acceleration_scale=profile.acceleration_scale*power_factor),
+                space_profile,
                 command.lateral, max(-1., min(1., command.vertical+getattr(command, 'trim', 0.))), command.throttle,
                 native['velocity'], basis, native['thrust_force'], native['dt'],
                 previous_acceleration_world=self.previous, command_fresh=usable,
@@ -292,6 +296,7 @@ class FlightConsumer:
             'speed': math.hypot(*native['velocity']),
             'forward_speed': sum(a*b for a,b in zip(native['velocity'], native['basis'][2])),
             'cap_active': result.cap_active, 'acceleration_body': result.acceleration_body,
+            'forward_authority': forward_authority,
             'acceleration_world': result.acceleration_world, 'parking': bool(usable and result.parking),
             'target_speed': result.target_speed, 'zone': command.throttle.zone,
             **self.boost.status(), 'boost_active': boosting, 'boost_multiplier': multiplier,

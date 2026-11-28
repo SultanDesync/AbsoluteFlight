@@ -17,13 +17,16 @@ from ai_pilots import KNOBS as AI_KNOBS
 from ai_evasion_model import AIM_KNOBS
 from ai_combat import COMBAT_KNOBS
 
-SCHEMA_VERSION=4
-SCHEMA_VERSIONS=(2,3,SCHEMA_VERSION)
+SCHEMA_VERSION=5
+SCHEMA_VERSIONS=(2,3,4,SCHEMA_VERSION)
 # The shipped class style, baked into the build: the first named flight tuning, never a file (flight_tunings).
 SULTAN_TUNING="Sultan's"
 # Schema 4 (2026-10-20) negated the lateral strafe command so Invert off follows the stick. Older files saved
 # Invert on to fix a backwards default and saved off by default, so both load as off.
 LATERAL_SIGN_SCHEMA=4
+# Schema 5 (2026-11-25) lowered the default atmosphere ceiling (12000 -> 3500) and thick air top (1000 -> 500).
+# Older files with those exact old defaults migrate to the new defaults; custom user values stay intact.
+AIR_CEILING_SCHEMA=5
 # Canonical input-bus token: hardware instance GUID or the reserved D21 agent source.
 AXIS_TOKEN=re.compile(r'^(\{[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}|(?i:virtual:agent-0))@axis:0x(3[0-7])$')
 AXIS_USAGE_NAMES=('X','Y','Z','Rx','Ry','Rz','Slider 1','Slider 2')
@@ -90,6 +93,7 @@ CONTROLS=(
     # T128 (user 2026-11-13: 'might as well throw in a coupled flight mode ... some people like that'; 'Throttle sets speed').
     Control('sultan-coupled','bool','Coupled flight',"A flight assist for Sultan's Flight Tuning, off by default. On: the ship spends its own thrust to follow the nose. The throttle sets a speed for every throttle style (its position is a share of top speed, neutral is stop), and letting go of strafe brakes the sideways and vertical drift. It has only the thrust you have, so a fast ship still slides through a turn. Space only: near a planet the air model flies as usual. Off: the ship keeps its momentum until you thrust.",False,visible=SULTAN_ONLY,new=True),
     Control('sultan-power-modes','bool','Ship power changes thrust',"The game's ship power modes change Sultan's acceleration: engines power raises it on every axis, weapons and shields power lower it. The amounts are the game's own engine factors (normally +33% and -15%). In atmosphere that moves the top speed too, because thrust against drag sets it. The speed cap stays the same. Off: power modes leave Sultan's thrust alone.",True,visible=SULTAN_ONLY,new=True),
+    Control('sultan-engine-audio','bool','Thrust engine audio',"Drive the ship's engine thrust sound and thrust/boost one-shots from Sultan's commanded acceleration instead of the native throttle, which stays silent while Sultan flies. Off leaves the game's engine audio alone.",False,visible=SULTAN_ONLY,new=True),
     Control('atmosphere-model','choice','Atmosphere flight',"Native: near a planet the game flies the ship, as before. Sultan: Sultan flight carries on down to the landing, with planet gravity, air that thickens toward the ground, drag and, for sleek hulls, lift. Each class flies its own air style: the Fighter carves like a jet, the Exotic, Living, Solar and Interceptor slide and lift in any direction, the Explorer sits between, and the Hauler and Shuttle are bricks on weak lift thrusters and strong mains. Corvette keeps native flight. Landing, takeoff and pulse stay native.",'sultan',choices=(('native','Native'),('sultan','Sultan')),visible=SULTAN_ONLY,new=True),
     Control('turn-rate-scale','float','Turn rate','Pitch and yaw rate at full deflection, after the game input curve. Applies on the next flight entry.',.85,.5,1.,.05,new=True),
     Control('strafe-authority','float','Strafe strength','Maximum native strafe correction at full deflection.',60.,10.,60.,5.,'speed',visible=(('flight-model','vanilla-strafe'),),new=True),
@@ -122,6 +126,7 @@ CONTROLS=(
     Control('hud-speed-readout','bool','Total speed readout','Show total speed beside the reticle, with forward speed, lever target and sideways drift. The cockpit number shows forward speed only.',True,visible=SULTAN_ONLY,new=True),
     Control('hud-velocity-marker','bool','Velocity marker','Show where the ship is actually moving (prograde), where it is moving away from (retrograde), and an edge arrow when neither is on screen.',True,visible=SULTAN_ONLY,new=True),
     Control('g-effects-enabled','bool','G-force effects','Sustained G drains your vision to monochrome, darkens the edges, then fades you to black, as with G-safe off in Star Citizen. Short spikes are fine; pulse hard manoeuvres. Sultan flight, flat first-person cockpit.',True,visible=SULTAN_ONLY,new=True),
+    Control('vr-g-effects','bool','G-effects in VR',"Experimental VR only. Renders G-load monochrome, tunnel narrowing, positive-G blackout and negative-G crimson redout across both eyes in VR, and lets blackout or redout take flight controls when Blackout takes control is on. Off by default.",False,visible=SULTAN_ONLY+(('vr-experimental',True),('g-effects-enabled',True)),new=True),
     Control('g-blackout-controls','bool','Blackout takes control','You keep full control until you black out; then your stick inputs drop out and the ship coasts until you recover.',True,visible=SULTAN_ONLY+(('g-effects-enabled',True),),new=True),
     Control('g-tolerance-up','float','Tolerance: up (+G)','Sustained G you can hold accelerating up through the canopy, as when pulling a hard loop. Beyond it strain builds towards blackout.',11.,1.,40.,.5,'g',visible=SULTAN_ONLY+(('g-effects-enabled',True),),new=True),
     Control('g-tolerance-down','float','Tolerance: down (-G)','Sustained G accelerating down, as when pushing the nose over hard (redout side). Usually the lowest.',6.,1.,40.,.5,'g',visible=SULTAN_ONLY+(('g-effects-enabled',True),),new=True),
@@ -202,10 +207,10 @@ CONTROLS+=HEAD_CONTROLS
 AIR_CONTROLS=(
     Control('air-gravity','float','Planet gravity','Pull toward the planet near its surface. It weakens with distance as the game gravity does. 0 turns gravity off.',20.,0.,60.,1.,'acceleration',visible=AIR_ONLY,new=True),
     Control('air-gravity-compensation','choice','Gravity compensation','While thrusting: the engines hold altitude while you thrust or strafe, paid from thrust; with the lever in coast you glide on the wings, or drop in a ship without them. Always: the engines hold altitude even when coasting. Off (default): gravity acts in full; hold altitude with thrust or the lift trim buttons (Buttons page). The parking brake always holds position.','off',choices=(('thrusting','While thrusting'),('always','Always'),('off','Off')),visible=AIR_ONLY,new=True),
-    Control('air-thick-top','float','Thick air up to','Altitude above sea level where the air starts to thin. Below it, drag and engine loss are at full strength.',1000.,0.,5000.,100.,'distance',visible=AIR_ONLY,new=True),
+    Control('air-thick-top','float','Thick air up to','Altitude above sea level where the air starts to thin. Below it, drag and engine loss are at full strength.',500.,0.,5000.,100.,'distance',visible=AIR_ONLY,new=True),
     Control('air-auto-level','bool','Auto-level near planets',"On: the game levels the ship, as in native planet flight: it rolls upright when the roll stick is centred, and over water near the surface it stops bank and pitch at 45 degrees. Off: Sultan holds your bank, so you can bank, centre the stick and pull through the turn, at any angle.",False,visible=AIR_ONLY,new=True),
     Control('air-ground-push','bool','Terrain push',"On: the game's own ground avoidance pushes the ship up when the terrain comes close, as in native planet flight. It kicks the ship upward where the ground rises suddenly. Off: nothing holds you off the ground; fly low at your own risk (with Crash damage on, hitting the terrain costs hull). The gear-down hover and the sea are unaffected.",False,visible=AIR_ONLY,new=True),
-    Control('air-top','float','Atmosphere top','Altitude above sea level where the air ends. Drag and engine loss fade smoothly to nothing between the thick air and here. Planet gravity ends here too, easing out over the last 2000, on planets with or without air: think of it as reaching orbit.',12000.,2000.,30000.,500.,'distance',visible=AIR_ONLY,new=True),
+    Control('air-top','float','Atmosphere top','Altitude above sea level where the air ends. Drag and engine loss fade smoothly to nothing between the thick air and here. Planet gravity ends here too, easing out over the top quarter (up to 2000 u), on planets with or without air: think of it as reaching orbit.',3500.,1000.,30000.,500.,'distance',visible=AIR_ONLY,new=True),
 )
 CONTROLS+=AIR_CONTROLS
 
@@ -640,6 +645,9 @@ class SettingsStore:
                     try:values[c.id]=coerce(c,raw[c.id])
                     except ValueError as e:report.issues.append(f'{e}; using default')
                 if data['schema']<LATERAL_SIGN_SCHEMA:values['strafe-lateral-inverted']=False
+                if data['schema']<AIR_CEILING_SCHEMA:
+                    if values['air-top']==12000.:values['air-top']=BY_ID['air-top'].default
+                    if values['air-thick-top']==1000.:values['air-thick-top']=BY_ID['air-thick-top'].default
                 for lower,upper in ORDERED_PAIRS:
                     if values[lower]>values[upper]-MIN_GAP:
                         report.issues.append(f'{lower}/{upper} overlap; using defaults')

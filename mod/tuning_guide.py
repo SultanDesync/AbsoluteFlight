@@ -216,7 +216,7 @@ GUIDE.update({
         'The altitude where the air ends. Planet gravity ends here too.',
         (('HIGHER','air and gravity reach further out: a longer climb to space, and the air thins more gently.'),
          ('LOWER','space starts sooner.')),
-        'Drag and engine loss fade smoothly between the thick air and here; gravity eases out over the last 2000.'),
+        'Drag and engine loss fade smoothly between the thick air and here; gravity eases out over the top quarter (up to 2000 u).'),
     'tuning-air-terminal-speed':(
         'The speed full forward thrust settles at in thick air, without boost.',
         (('HIGHER','faster low down, and the air lets go of the ship until later. The wings and the handling effects below need more speed to come in, '

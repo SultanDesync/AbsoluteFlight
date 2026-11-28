@@ -16,8 +16,8 @@ Model, all pure:
   greyout (native whole-screen desaturation) from s=.2, fully monochrome by s=.7; a dark, soft-edged
   periphery ('tunnel', drawn by the HUD) from s=.35, full by s=.9, which never closes the centre;
   'fade', a whole-view fade to black from s=.8 to s=1. While out the view stays black and fades back
-  in over the last stretch before WAKE. Negative load is reported (redout) but the qualified native
-  lanes are greyout and vignette only, so redout currently looks the same.
+  in over the last stretch before WAKE. Negative load (-Gz) builds redout polarity instead of greyout:
+  red periphery/wash on onset and opaque deep crimson at full negative G-lock.
 - Control: optional loss of pilot input during blackout only. The stick keeps full authority right up
   to it (user, 2026-10-17): greyout and tunnel are the warning, holding on is the skill.
 """
@@ -46,6 +46,7 @@ class GStrain:
         self.crash = False  # T93: knocked out by a crash; plays out even with G effects off
         self.dazed = 0.     # s of crash daze left
         self.red = False    # the strain came from a crash daze: drawn red until it has recovered
+        self.redout = 0.    # 0..1 share of accumulated strain coming from -Gz
 
     def reset(self):
         self.__init__()
@@ -66,6 +67,7 @@ class GStrain:
         """Crash (T93 ditch, user 2026-10-19): the pilot passes out at once, so the dead stop is never seen,
         and stays out hold seconds longer than the normal recovery delay before recovering as usual."""
         self.strain = 1.; self.out = True; self.under = -max(0., hold); self.crash = True; self.dazed = 0.
+        self.red = False; self.redout = 0.
 
     def daze(self, seconds):
         """Crash daze for seconds: conscious, the view red and narrowed, then a normal recovery (or a
@@ -82,26 +84,39 @@ class GStrain:
             self.dazed = max(0., self.dazed-dt); self.strain = max(self.strain, DAZE_STRAIN); self.under = 0.
         elif load > 1.:
             self.under = 0.
-            self.strain = min(1., self.strain+(load-1.)*dt/values['g-onset'])
+            old_strain = self.strain
+            new_strain = min(1., old_strain+(load-1.)*dt/values['g-onset'])
+            self.strain = new_strain
+            delta = new_strain - old_strain
+            up = self.g[1]
+            neg = min(1., max(0., (-min(up, 0.)/values['g-tolerance-down'])**2 / max(load*load, 1e-9)))
+            if delta > 0.:
+                if old_strain <= 0.: self.redout = neg
+                else: self.redout = min(1., max(0., (old_strain*self.redout + delta*neg) / max(new_strain, 1e-9)))
+            elif old_strain >= 1.:
+                self.redout = min(1., max(0., self.redout + (neg - self.redout)*min(1., dt/values['g-onset'])))
         else:
             self.under += dt
             if self.under > RECOVERY_DELAY:
                 self.strain = max(0., self.strain-dt/values['g-recovery'])
         if self.strain >= 1.: self.out = True
         elif self.out and self.strain <= WAKE: self.out = False
-        if self.strain <= 0.: self.crash = False; self.red = False
+        if self.strain <= 0.: self.crash = False; self.red = False; self.redout = 0.
         return self.effects(values)
 
     def effects(self, values):
         """{'greyout': 0..1, 'tunnel': 0..1, 'fade': 0..1, 'blackout': bool, 'control': 0..1, 'red': 0..1}."""
         s = self.strain
         if self.out:
-            return {'greyout': 1., 'tunnel': 1., 'fade': _smooth(WAKE, WAKE+.15, s), 'blackout': True,
-                    'control': 0. if values['g-blackout-controls'] else 1., 'red': 0.}
-        red = min(1., s/DAZE_STRAIN) if self.red else 0.
-        return {'greyout': _smooth(.2, .7, s)*(1.-(1.-DAZE_GREY)*red), 'tunnel': _smooth(.35, .9, s),
+            return {'greyout': 1.-self.redout, 'tunnel': 1., 'fade': _smooth(WAKE, WAKE+.15, s), 'blackout': True,
+                    'control': 0. if values['g-blackout-controls'] else 1., 'red': self.redout}
+        neg_red = self.redout*_smooth(.15, .85, s)
+        daze_red = min(1., s/DAZE_STRAIN) if self.red else 0.
+        red = max(daze_red, neg_red)
+        greyout = _smooth(.2, .7, s)*(1.-self.redout)*(1.-(1.-DAZE_GREY)*daze_red)
+        return {'greyout': greyout, 'tunnel': _smooth(.35, .9, s),
                 'fade': _smooth(.8, 1., s), 'blackout': False, 'control': 1., 'red': red}
 
     def status(self):
         return {'strain': round(self.strain, 3), 'load': round(self.load, 2), 'out': self.out,
-                'g': [round(v, 1) for v in self.g], 'redout_side': self.negative}
+                'g': [round(v, 1) for v in self.g], 'redout_side': self.negative, 'redout': round(self.redout, 3)}

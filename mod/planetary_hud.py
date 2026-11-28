@@ -37,9 +37,8 @@ P_CENTRE, P_RADIUS, P_SEA, P_ATMOSPHERE = 0xD74D0, 0x3CA0, 0x31D8, 0x1E90
 MAX_PLANETS = 6
 PLANET_REFRESH_MS = 250
 
-# Layer fade by height above the nearest base sphere (GUESS, tune live). The native low-height
-# gate flipped near 5000 on Udermin; the layer is fully up well before that.
-LAYER_FULL, LAYER_TOP = 12000., 20000.
+# Layer fade by height above the nearest base sphere: fully up through air-top (3500), fading out over the next 3000 u.
+LAYER_FULL, LAYER_TOP = 3500., 6500.
 MIN_VS = 1.  # u/s; below this the trend arrow is hidden
 
 
@@ -198,7 +197,9 @@ def planetary_layout(motion, frame, values, trim=0., ground=None):
     """Planetary layer plan, or None when it is off, out of range or has nothing to show. ground (T101) is the
     game's height above ground or sea while the gear is down (hover mode), else None."""
     if frame is None or not values.get('hud-planetary', True):return None
-    alpha = layer_alpha(frame['height_base'])
+    full = max(0., float(values.get('air-top', LAYER_FULL)))
+    top = full+3000.
+    alpha = layer_alpha(frame['height_base'], full, top)
     if alpha <= .01:return None
     vs = _dot(motion['velocity'], frame['up'])
     atmosphere = {1: 'ATM', 0: 'VAC'}.get(frame['atmosphere'])
