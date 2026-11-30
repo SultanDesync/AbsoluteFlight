@@ -735,7 +735,7 @@ def build_page(route,values,live=None,focused=None,modal=None,device_names=None,
             rows+=_visible_rows(['turbulence-enabled'],values)
             if values.get('turbulence-enabled'):
                 rows.append(Row('header','turbulence-mode-header','STRENGTH AND MODE'))
-                rows+=_visible_rows(['turbulence-storms-only','turbulence-strength'],values)
+                rows+=_visible_rows(['turbulence-storms-only','turbulence-test-storm','turbulence-strength'],values)
                 rows.append(Row('header','turbulence-axes-header','AXIS AMPLITUDES'))
                 rows+=_visible_rows(['turbulence-roll','turbulence-pitch','turbulence-yaw'],values)
                 rows.append(Row('header','turbulence-storms-header','STORMS'))

@@ -125,7 +125,7 @@ def _rotation_value(value):
     return min(ROTATION_RANGE[1], max(ROTATION_RANGE[0], float(value)))
 
 
-def rotation_request(profile, ship_class, air_flight=False):
+def rotation_request(profile, ship_class, air_flight=False, turbulence=False):
     """What the class profile asks the seam for, or None for native rotation.
 
     air_flight: Sultan atmosphere flight is selected for a class with an air style (T88), so a nose
@@ -138,8 +138,8 @@ def rotation_request(profile, ship_class, air_flight=False):
         return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value) and value < 1.
     weathervane = profile.get('air_weathervane', 0.)
     swaying = not isinstance(weathervane, bool) and isinstance(weathervane, (int, float)) and weathervane > 0.
-    # Nose loss (dynamic pressure, or sideslip) or the weathervane sway needs the air terms on the seam.
-    air = bool(air_flight and (below_one('air_nose_authority') or below_one('air_slip_authority') or swaying))
+    # Nose loss (dynamic pressure, or sideslip), weathervane sway, or wind turbulence needs the air terms on the seam.
+    air = bool(air_flight and (below_one('air_nose_authority') or below_one('air_slip_authority') or swaying or turbulence))
     if not additive and rotation == NATIVE_ROTATION and not air:
         return None
     return {'additive': additive, 'rotation': rotation, 'air': air,
@@ -194,6 +194,13 @@ def air_state(runtime, now_ms, profile=None, stick=(0., 0.)):
             return sum(w * math.sin(2. * math.pi * f * t + p + offset) for f, p, w in BUFFET_TONES) / 1.6
         pitch += amount * tone(0.)
         yaw += amount * tone(2.1)
+    turb = getattr(runtime, 'turbulence', None)
+    air_sway = getattr(turb, 'air_sway', None)
+    if callable(air_sway):
+        sway = air_sway(now_ms, AIR_STALE_MS)
+        if isinstance(sway, tuple) and len(sway) == 2:
+            pitch += _number(sway[0], 0.)
+            yaw += _number(sway[1], 0.)
     clamp = lambda v: min(SWAY_MAX, max(-SWAY_MAX, v))
     return scale, damping, clamp(pitch), clamp(yaw)
 
@@ -405,7 +412,8 @@ class AdditiveRotation:
                 class_profile = runtime.store.profile(ship_class)
                 air_flight = (runtime.store.values.get('atmosphere-model') == 'sultan'
                               and ship_class in AIR_CLASSES)
-                request = rotation_request(class_profile, ship_class, air_flight)
+                turbulence = runtime.store.values.get('turbulence-enabled', False) is True
+                request = rotation_request(class_profile, ship_class, air_flight, turbulence=turbulence)
                 selected = class_profile.get('additive_pitch_yaw', False) or request is not None
                 if self._trial_enabled(runtime):
                     if self.bridge is not None:

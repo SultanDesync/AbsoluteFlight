@@ -219,6 +219,7 @@ TURB_ON=AIR_ONLY+(('turbulence-enabled',True),)
 TURBULENCE_CONTROLS=(
     Control('turbulence-enabled','bool','Wind turbulence',"Gyurmak's TURBULENCE-X atmospheric and storm turbulence model. Adds smooth anti-drift disturbances and storm gusts to roll, pitch and yaw while flying in an atmosphere, fading out with air density toward orbit. Off by default.",False,visible=AIR_ONLY,new=True),
     Control('turbulence-storms-only','bool','Storms only','On: quiet in calm air; turbulence kicks in during storm warnings, transitions and active storms. Off: light baseline air movement in calm weather that builds during storms.',False,visible=TURB_ON,new=True),
+    Control('turbulence-test-storm','bool','Test storm','Force active storm intensity in any atmosphere so you can test and tune storm gusts without waiting for a real storm. Turn off for live planet weather.',False,visible=TURB_ON,new=True),
     Control('turbulence-strength','float','Overall strength','Master scale over roll, pitch, yaw and storm gusts. 100 % keeps the original TURBULENCE-X feel.',1.,0.,2.,.05,'percent',visible=TURB_ON,new=True),
     Control('turbulence-roll','float','Roll amplitude','Base roll disturbance share before overall strength and storm scaling.',.16,0.,.30,.01,'percent',visible=TURB_ON,new=True),
     Control('turbulence-pitch','float','Pitch amplitude','Base pitch disturbance share before overall strength and storm scaling.',.08,0.,.20,.01,'percent',visible=TURB_ON,new=True),

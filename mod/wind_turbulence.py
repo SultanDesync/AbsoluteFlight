@@ -89,6 +89,7 @@ class StormReader:
 class TurbulenceConfig:
     enabled: bool = False
     storms_only: bool = False
+    test_storm: bool = False
     strength: float = 1.0
     roll_amplitude: float = 0.16
     pitch_amplitude: float = 0.08
@@ -105,6 +106,7 @@ class TurbulenceConfig:
         return cls(
             enabled=values.get('turbulence-enabled', False) is True,
             storms_only=values.get('turbulence-storms-only', False) is True,
+            test_storm=values.get('turbulence-test-storm', False) is True,
             strength=_finite_number(values.get('turbulence-strength'), cls.strength, 0.0, 2.0),
             roll_amplitude=_finite_number(values.get('turbulence-roll'), cls.roll_amplitude, 0.0, 0.30),
             pitch_amplitude=_finite_number(values.get('turbulence-pitch'), cls.pitch_amplitude, 0.0, 0.20),
@@ -320,11 +322,14 @@ class WindTurbulence:
     PLANETARY_STALE_MS = 250
     STORM_POLL_MS = 100
 
-    def __init__(self, base: int, read=process_read, *, seed: int | None = None) -> None:
+    def __init__(self, base: int, read=process_read, *, seed: int | None = None, log=None) -> None:
         self.storm_reader = StormReader(base, read=read)
         self.engine = TurbulenceEngine(seed=seed)
         self.last_frame = TurbulenceFrame()
         self.state = 'off'
+        self._log = log
+        self.last_tick_ms: int | None = None
+        self._test_storm = False
         self._storm_state = 0
         self._storm_poll_ms: int | None = None
 
@@ -335,6 +340,8 @@ class WindTurbulence:
         self.engine.reset()
         self.last_frame = TurbulenceFrame()
         self.state = 'off'
+        self.last_tick_ms = None
+        self._test_storm = False
         self._storm_state = 0
         self._storm_poll_ms = None
 
@@ -343,8 +350,14 @@ class WindTurbulence:
             self._storm_state = 0
             return 0
         if self._storm_poll_ms is None or now_ms < self._storm_poll_ms or now_ms - self._storm_poll_ms >= self.STORM_POLL_MS:
-            self._storm_state = self.storm_reader.read_state()
+            previous = self._storm_state
+            current = self.storm_reader.read_state()
+            self._storm_state = current
             self._storm_poll_ms = now_ms
+            if current != previous and self._log is not None:
+                self._log(
+                    f'wind turbulence: weather {STORM_NAMES.get(previous, "CALM")} -> {STORM_NAMES.get(current, "CALM")}'
+                )
         return self._storm_state
 
     def step(
@@ -362,9 +375,12 @@ class WindTurbulence:
                 self.engine.reset()
             self.last_frame = TurbulenceFrame()
             self.state = 'off'
+            self.last_tick_ms = None
+            self._test_storm = False
             return self.last_frame
 
-        storm_state = self._poll_storm(now_ms)
+        self._test_storm = cfg.test_storm
+        storm_state = 3 if cfg.test_storm else self._poll_storm(now_ms)
         consumer = getattr(runtime, 'flight_consumer', None)
         latest = getattr(consumer, 'latest', None) or {}
         planetary = latest.get('planetary') if latest.get('admitted') else None
@@ -400,6 +416,7 @@ class WindTurbulence:
                 config=cfg,
             )
             self.state = 'waiting for atmosphere'
+            self.last_tick_ms = None
             return self.last_frame
 
         self.last_frame = self.engine.update(
@@ -411,7 +428,24 @@ class WindTurbulence:
             config=cfg,
         )
         self.state = 'active'
+        self.last_tick_ms = now_ms
         return self.last_frame
+
+    def air_sway(self, now_ms: int, max_age_ms: int = 250) -> tuple[float, float]:
+        """Pitch and yaw disturbance for additive_rotation.air_state (bypasses native stick deadzone)."""
+        f = self.last_frame
+        if (
+            self.state != 'active'
+            or not f.active
+            or self.last_tick_ms is None
+            or isinstance(now_ms, bool)
+            or not isinstance(now_ms, int)
+            or not 0 <= now_ms - self.last_tick_ms < max_age_ms
+        ):
+            return 0.0, 0.0
+        if not (math.isfinite(f.pitch) and math.isfinite(f.yaw)):
+            return 0.0, 0.0
+        return f.pitch, f.yaw
 
     def apply_mailbox(
         self,
@@ -419,6 +453,11 @@ class WindTurbulence:
         armed_channels: dict,
         frame: TurbulenceFrame | None = None,
     ) -> tuple[float, ...]:
+        """Inject roll disturbance into the mailbox when roll is armed.
+
+        Pitch and yaw disturbances are routed through `additive_rotation.air_state`
+        (`air_sway`) so they are not swallowed by NMS's native stick deadzone.
+        """
         frame = self.last_frame if frame is None else frame
         if len(values) != 6:
             raise ValueError('Absolute Flight mailbox must contain six values')
@@ -427,24 +466,20 @@ class WindTurbulence:
             raise ValueError('mailbox values must be finite')
         if not frame.active:
             return tuple(out)
-        for index, channel, delta in (
-            (0, 'yaw', frame.yaw),
-            (1, 'pitch', frame.pitch),
-            (2, 'roll', frame.roll),
-        ):
-            if armed_channels.get(channel):
-                out[index] = _clamp(out[index] + delta, -1.0, 1.0)
+        if armed_channels.get('roll'):
+            out[2] = _clamp(out[2] + frame.roll, -1.0, 1.0)
         return tuple(out)
 
     def status(self) -> dict:
         f = self.last_frame
-        storm_state = f.storm_state if f.active else self._storm_state
+        storm_state = 3 if self._test_storm else (f.storm_state if f.active else self._storm_state)
         return {
             'state': self.state,
             'storm_verified': bool(self.storm_reader.verified),
             'storm_reason': self.storm_reader.reason,
             'storm_state': storm_state,
-            'storm_name': STORM_NAMES.get(storm_state, 'CALM'),
+            'storm_name': 'STORM (TEST)' if self._test_storm else STORM_NAMES.get(storm_state, 'CALM'),
+            'test_storm': self._test_storm,
             'storm_level': round(f.storm_level, 4),
             'density': round(f.density, 4),
             'total_strength': round(f.total_strength, 4),

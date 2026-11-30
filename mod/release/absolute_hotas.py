@@ -262,7 +262,7 @@ class AbsoluteHOTAS(Mod):
         self.hud_planets=(0,[]);self.hud_live={}
         # T88 planetary flight: worker-published planet list and settings, read by the flight-thread helper.
         self.air_planets=(0.,[]);self.air_env=None;self.planetary_on=False;self.planetary_bridge=None;self.engine_blocks=None
-        self.turbulence=WindTurbulence(int(_internal.BASE_ADDRESS));self.turbulence_failed=False
+        self.turbulence=WindTurbulence(int(_internal.BASE_ADDRESS),log=self.log);self.turbulence_failed=False
         try:self.log('wind turbulence storm reader: '+('verified' if self.turbulence.verify() else self.turbulence.storm_reader.reason))
         except BaseException as error:self.log('wind turbulence storm reader unavailable: '+repr(error))
         try:self.hud_state='ready' if self.hud_reader.verify() else 'code signature mismatch'
