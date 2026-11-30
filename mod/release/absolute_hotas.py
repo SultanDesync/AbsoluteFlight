@@ -93,6 +93,7 @@ import ship_power
 import vr_mode
 import rotation_validation
 import additive_rotation
+from wind_turbulence import WindTurbulence
 
 BUILD_HASH='d178a4d977facb8325f4ab6209cb79ad76d699eb'  # SHA1 of NMS.exe 186923 (pyMHF BINARY_HASH)
 DATA=runtime_config.data_dir(ROOT)  # dev checkout: config/; release: %LOCALAPPDATA%\AbsoluteHOTAS (T100)
@@ -261,6 +262,9 @@ class AbsoluteHOTAS(Mod):
         self.hud_planets=(0,[]);self.hud_live={}
         # T88 planetary flight: worker-published planet list and settings, read by the flight-thread helper.
         self.air_planets=(0.,[]);self.air_env=None;self.planetary_on=False;self.planetary_bridge=None;self.engine_blocks=None
+        self.turbulence=WindTurbulence(int(_internal.BASE_ADDRESS));self.turbulence_failed=False
+        try:self.log('wind turbulence storm reader: '+('verified' if self.turbulence.verify() else self.turbulence.storm_reader.reason))
+        except BaseException as error:self.log('wind turbulence storm reader unavailable: '+repr(error))
         try:self.hud_state='ready' if self.hud_reader.verify() else 'code signature mismatch'
         except BaseException as error:self.hud_state='verification failed: '+repr(error)
         try:self._build_menu()
@@ -317,6 +321,12 @@ class AbsoluteHOTAS(Mod):
                     if getattr(self,'engine_audio_controller',None) is not None:self.engine_audio_controller.reset()
                     if 'sultan-engine-audio' in changed and not values.get('sultan-engine-audio',False):
                         self.engine_audio_failed=False
+            if any(key.startswith('turbulence-') or key in ('flight-model','atmosphere-model','flight-controls-enabled') for key in changed):
+                if not (values.get('turbulence-enabled',False) and values.get('flight-controls-enabled',False)
+                        and values.get('flight-model')=='sultan' and values.get('atmosphere-model')=='sultan'):
+                    if getattr(self,'turbulence',None) is not None:self.turbulence.reset()
+                    if 'turbulence-enabled' in changed and not values.get('turbulence-enabled',False):
+                        self.turbulence_failed=False
 
     # NPC guns receive a private behavior row only for their positively matched player target.
     @manual_hook('AbsoluteHOTASAIGun',offset=0x174FAE0,
@@ -2286,15 +2296,20 @@ class AbsoluteHOTAS(Mod):
         """UI thread, in a headset: is this GUI frame the ship HUD on its render-to-texture path (T129)? Only with
         Experimental VR and HUD in VR on, and only while this build's HUD code is where vr_mode expects it."""
         if not self.vr_state[1] or not self.store.values.get('vr-hud',True):return False
+        if not self._vr_hud_pinned() or not vr_mode.hud_frame(int(_internal.BASE_ADDRESS),this,caller):return False
+        self.vr_hud_frames=getattr(self,'vr_hud_frames',0)+1
+        return True
+
+    def _vr_hud_pinned(self):
+        """UI thread: this build's HUD code is where vr_mode expects it (the ship-forward layer and the crosshair layer).
+        Checked once and logged; the HUD in VR and the VR crosshair each ask, so neither needs the other switched on."""
         ok=getattr(self,'vr_hud_ok',None)
         if ok is None:
             try:ok=vr_mode.verify_hud(C.string_at,int(_internal.BASE_ADDRESS))
             except BaseException:ok=False
             self.vr_hud_ok=ok
             self.log("VR HUD: ready to draw on the game's ship-forward HUD layer" if ok else 'VR HUD off: the HUD code differs from this build')
-        if not ok or not vr_mode.hud_frame(int(_internal.BASE_ADDRESS),this,caller):return False
-        self.vr_hud_frames=getattr(self,'vr_hud_frames',0)+1
-        return True
+        return ok
 
     def _vr_flat_step(self,flying):
         """Worker: hold the game's 'VR hands are the active input' test at false only while the player is piloting,
@@ -2773,8 +2788,22 @@ class AbsoluteHOTAS(Mod):
                         # T124: a stuck fail-safe. Hand back this tick; the warp restore reinstalls on the next ones.
                         self.control.disarm_all('watchdog reset')
                         values=(0.,)*6;armed=False;recovering=True;reason='reacquiring player ship'
+                    published=values
                     if getattr(self,'agent_test',None) is None:
-                        self.box.publish(values,tick,enabled=armed and self.patches is not None,ttl_ms=100)
+                        turb=getattr(self,'turbulence',None)
+                        if turb is not None:
+                            turb_active=bool(reason is None and armed and self.patches is not None and not recovering
+                                             and self.planetary_on and g_scale>=1. and control_share>=1.
+                                             and not (condition is not None and condition.falling)
+                                             and not getattr(self,'corvette_autopilot',False))
+                            try:
+                                frame=turb.step(self,self.store.values,now_ms=tick,now_seconds=now,active=turb_active)
+                                if frame.active:published=turb.apply_mailbox(values,self.control.armed,frame)
+                            except BaseException as error:
+                                if not getattr(self,'turbulence_failed',False):
+                                    self.turbulence_failed=True;self.log('wind turbulence error: '+repr(error))
+                                published=values
+                        self.box.publish(published,tick,enabled=armed and self.patches is not None,ttl_ms=100)
                     self._update_engine_audio(dt,tick,reason,recovering)
                     # Keys and mouse also serve the quick menu, dialogs and pause menu, so they need
                     # only focus and no HOTAS menu or capture; flight actions need active piloting.
@@ -2883,6 +2912,7 @@ class AbsoluteHOTAS(Mod):
                                  'buttons':sorted(self.buttons.state.held),'key_output':self.buttons.key_status(),'g':self.geffects.status(),'vr':self._vr_status(),
                                  'crash_damage':self._crash_damage_status(),'ship_alarms':self.alarms.status() if getattr(self,'alarms',None) else None,
                                  'engine_audio':self._engine_audio_status(),
+                                 'wind_turbulence':self.turbulence.status() if getattr(self,'turbulence',None) else {'state':'not initialized'},
                                  'head_tracking':self.head.status() if self.head is not None else {'state':'not initialized'}}
                     try:(DATA/'hotas-status.json').write_text(json.dumps(self.status,indent=1),encoding='utf-8')
                     except OSError:pass
@@ -3107,6 +3137,7 @@ class AbsoluteHOTAS(Mod):
         if getattr(self,'ai_combat',None) is not None:live['npc-combat']=self.ai_combat.status()
         if getattr(self,'black_space',None) is not None:live['black-space']=self.black_space.status()
         if getattr(self,'terrain',None) is not None:live['terrain-lookahead']=self.terrain.status()
+        if getattr(self,'turbulence',None) is not None:live['turbulence']=self.turbulence.status()
         if getattr(self,'head',None) is not None:live['head']=self.head.status()
         live['crash-damage']=self._crash_damage_status()
         if getattr(self,'alarms',None) is not None:
@@ -3480,10 +3511,11 @@ class AbsoluteHOTAS(Mod):
             if self.hud_errors>=3:self.hud_state='disabled after repeated drawing errors';self.log('flight HUD disabled after repeated drawing errors')
 
     def _vr_crosshair_frame(self,this,caller):
-        """UI thread, in a headset: is this the crosshair layer's frame, with Experimental VR, HUD in VR and VR crosshair
-        on, and this build's code where vr_mode expects it?"""
+        """UI thread, in a headset: is this the crosshair layer's frame, with Experimental VR and VR crosshair on, and
+        this build's code where vr_mode expects it? Any flight model, and whatever HUD in VR is set to: the crosshair
+        has its own switch on the Flight Model page (the HUD page, and with it HUD in VR, is Sultan only)."""
         v=self.store.values
-        if not self.vr_state[1] or not v.get('vr-crosshair',False) or not v.get('vr-hud',True) or not getattr(self,'vr_hud_ok',False):return False
+        if not self.vr_state[1] or not v.get('vr-crosshair',False) or self.hud_state!='ready' or not self._vr_hud_pinned():return False
         return vr_mode.crosshair_frame(int(_internal.BASE_ADDRESS),this,caller)
 
     def _draw_vr_crosshair(self,ctx):
@@ -3863,6 +3895,7 @@ class AbsoluteHOTAS(Mod):
         if getattr(self,'engine_audio',None) is not None:self.engine_audio.disable()
         if getattr(self,'engine_audio_events',None) is not None:self.engine_audio_events.clear()
         if getattr(self,'engine_audio_controller',None) is not None:self.engine_audio_controller.reset()
+        if getattr(self,'turbulence',None) is not None:self.turbulence.reset()
         if getattr(self,'pending_power_notice',None) is not None:self.pending_power_notice.clear()
         if getattr(self,'aiming',None) is not None:self.aiming.reset('shutdown')
         if getattr(self,'pip_presentation',None) is not None:self.pip_presentation.clear('shutdown')

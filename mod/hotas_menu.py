@@ -7,7 +7,7 @@ help in the native description panel, values applied as they change and saved on
 """
 from dataclasses import dataclass,field
 import math,time
-from hotas_settings import SULTAN_TUNING,AIR_CONTROLS,EXO_CONTROLS,EXO_LOOK,LANDING_CONTROLS,DAMAGE_CONTROLS,VISUAL_CONTROLS,AXIS_CHANNELS,BY_ID,CONTROLS,HEAD_CONTROLS,PROFILE_CONTROLS,SHIP_CLASSES,LEVER_BOUNDARIES,binding_conflict,describe_binding,is_visible,strafe_enabled
+from hotas_settings import SULTAN_TUNING,AIR_CONTROLS,TURBULENCE_CONTROLS,EXO_CONTROLS,EXO_LOOK,LANDING_CONTROLS,DAMAGE_CONTROLS,VISUAL_CONTROLS,AXIS_CHANNELS,BY_ID,CONTROLS,HEAD_CONTROLS,PROFILE_CONTROLS,SHIP_CLASSES,LEVER_BOUNDARIES,binding_conflict,describe_binding,is_visible,strafe_enabled
 from flight_shaping import bipolar,lever_thrust,shape_axis
 import hotas_buttons
 import keyboard_layout
@@ -26,13 +26,14 @@ ROOT='root'
 # switch before its knobs, a binding beside what it acts on, live readouts last, then page actions.
 ROUTES=(('flight-model','Flight Model',None),('flight-tuning','Flight Tuning',None),
         ('atmosphere','Atmosphere Flight',None),
+        ('turbulence',"Gyurmak's Wind Turbulence",None),
         ('flight-axes','Flight Axes',None),('buttons','Buttons',None),('keyboard','Keyboard',None),('exocraft','Exocraft',None),
         ('head-tracking','Head Tracking',None),
         ('hud','HUD',None),('g-force','G-Force',None),('combat','Combat',None),('damage','Ship Damage',None),
         ('visuals','Visuals',None),
         ('devices','Devices & Calibration','Waits on the input bus (T4/T35).'),
         ('status','Status','Not built yet.'))
-SULTAN_ROUTES=('flight-tuning','atmosphere','damage','hud','g-force')
+SULTAN_ROUTES=('flight-tuning','atmosphere','turbulence','damage','hud','g-force')
 # T88 Atmosphere Flight page (user, 2026-10-19: its own mechanics, its own page): the choice, the
 # planet settings shared by every class, then the edited class's air style.
 AIR_STYLE_GROUPS=(('SPEED AND ENGINES',('air-terminal-speed','air-engine-loss','air-boost','air-mav-lift','air-damping')),
@@ -40,7 +41,7 @@ AIR_STYLE_GROUPS=(('SPEED AND ENGINES',('air-terminal-speed','air-engine-loss','
                   ('HANDLING',('air-nose-authority','air-slip-authority','air-side-drag','air-weathervane','air-sway-damping',
                                'air-buffet','air-overspeed-penalty')))
 AIR_STYLE_KEYS=tuple(k for _,keys in AIR_STYLE_GROUPS for k in keys)
-HUD_GROUPS=((None,('vr-hud','vr-crosshair','vr-hud-test','hud-scale','hud-font')),
+HUD_GROUPS=((None,('vr-hud','vr-hud-test','hud-scale','hud-font')),
             ('FLIGHT READOUTS',('hud-mode-tag','hud-brake-warning','hud-speed-readout','hud-target-relative','hud-velocity-marker','hud-boost-gauge','hud-g-meter')),
             ('PLANETARY',('hud-planetary','hud-altitude','hud-vertical-speed','hud-atmosphere','hud-trim','hud-landing')))
 HUD_CONTROLS=tuple(k for _,keys in HUD_GROUPS for k in keys)
@@ -517,7 +518,9 @@ def throttle_controls():
 
 
 def route_controls(route):
-    if route=='flight-model':return ['flight-controls-enabled','vr-experimental','vr-flat-input','vr-desk-input','vr-menu-pointer','vr-menu-mouse','vr-quick-menu-hud','flight-model','sultan-coupled','sultan-power-modes','sultan-engine-audio']
+    # vr-crosshair sits here, not on the HUD page: that page is Sultan only, and the crosshair is for every flight model
+    # (the game's own VR crosshair needs a hand on the in-world stick, which a HOTAS pilot never has).
+    if route=='flight-model':return ['flight-controls-enabled','vr-experimental','vr-flat-input','vr-desk-input','vr-menu-pointer','vr-menu-mouse','vr-quick-menu-hud','vr-crosshair','flight-model','sultan-coupled','sultan-power-modes','sultan-engine-audio']
     if route=='flight-axes':
         return (['turn-rate-scale','strafe-authority','launch-control']+[c.id for c in CONTROLS if any(c.id==f'bind-{ch}-axis' or c.id.startswith(ch+'-') for ch,_ in AXIS_CHANNELS)]
                 +throttle_controls())
@@ -528,6 +531,7 @@ def route_controls(route):
     if route=='buttons':return ['button-output','key-output-enabled','cursor-stick-enabled','cursor-speed','cursor-invert-y','parking-brake-mode','eject-hold-time']
     if route=='flight-tuning':return [c.id for c in PROFILE_CONTROLS if c.id[len('tuning-'):] not in AIR_STYLE_KEYS]
     if route=='atmosphere':return ['atmosphere-model']+['tuning-'+k for k in AIR_STYLE_KEYS]+[c.id for c in AIR_CONTROLS+LANDING_CONTROLS]
+    if route=='turbulence':return [c.id for c in TURBULENCE_CONTROLS]
     if route=='damage':return [c.id for c in DAMAGE_CONTROLS]
     if route=='visuals':return [c.id for c in VISUAL_CONTROLS]
     if route=='head-tracking':return [c.id for c in HEAD_CONTROLS]
@@ -723,6 +727,30 @@ def build_page(route,values,live=None,focused=None,modal=None,device_names=None,
             rotation=(live or {}).get('additive-rotation') or {}
             if rotation.get('air_authority') is not None:  # T92: pitch/yaw rate share left by the air
                 rows.append(Row('header','air-live-nose',f"NOSE AUTHORITY: {round(100*rotation['air_authority'])}%"))
+    elif route=='turbulence':
+        if values['flight-model']!='sultan':raise KeyError("Gyurmak's Wind Turbulence requires Sultan flight model")
+        if values['atmosphere-model']!='sultan':
+            rows.append(Row('header','turbulence-needs-air','NEEDS SULTAN ATMOSPHERE FLIGHT (ATMOSPHERE FLIGHT PAGE)'))
+        else:
+            rows+=_visible_rows(['turbulence-enabled'],values)
+            if values.get('turbulence-enabled'):
+                rows.append(Row('header','turbulence-mode-header','STRENGTH AND MODE'))
+                rows+=_visible_rows(['turbulence-storms-only','turbulence-strength'],values)
+                rows.append(Row('header','turbulence-axes-header','AXIS AMPLITUDES'))
+                rows+=_visible_rows(['turbulence-roll','turbulence-pitch','turbulence-yaw'],values)
+                rows.append(Row('header','turbulence-storms-header','STORMS'))
+                rows+=_visible_rows(['turbulence-storm-multiplier','turbulence-storm-roll-gust','turbulence-storm-pitch-gust','turbulence-storm-yaw-gust','turbulence-storm-ramp'],values)
+            rows.append(Row('header','turbulence-live-header','LIVE TURBULENCE'))
+            turb=(live or {}).get('turbulence')
+            if turb:
+                rows.append(Row('header','turbulence-live-state','STATUS: '+str(turb.get('state','off')).upper()))
+                rows.append(Row('header','turbulence-live-weather','WEATHER: '+str(turb.get('storm_name','CALM'))+('' if turb.get('storm_verified',True) else '  (STORM READER UNAVAILABLE)')))
+                if values.get('turbulence-enabled'):
+                    rows.append(Row('readout','turbulence-live-storm-level','Storm level',value=100.*turb.get('storm_level',0.),suffix=' %'))
+                    rows.append(Row('readout','turbulence-live-density','Air density',value=100.*turb.get('density',0.),suffix=' %'))
+                    rows.append(Row('readout','turbulence-live-strength','Total strength',value=turb.get('total_strength',0.),suffix='x'))
+            else:
+                rows.append(Row('header','turbulence-live-none','TURBULENCE STATUS UNAVAILABLE'))
     elif route=='damage':
         # T94 crash damage (anywhere you can hit something), T93 ditch at sea (Sultan atmosphere flight only).
         rows.append(Row('header','damage-crash-header','CRASH DAMAGE'))

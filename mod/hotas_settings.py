@@ -148,7 +148,7 @@ CONTROLS=(
     Control('hud-brake-warning','bool','Parking brake warning','A red warning above the reticle while the parking brake is on. PARKING BRAKE LATCHED, on a plate between red bars, while the latch is set: thrust does nothing until you press the button again. A plain red PARKING BRAKE while you hold the button or the lever sits in its parking zone.',True,visible=SULTAN_ONLY,new=True),
     Control('vr-hud','bool','HUD in VR (experimental)',"Experimental VR only. Draws this HUD on the game's own in-world HUD panel in a headset. Nobody has seen it in a headset yet: if it is in the wrong place, covers something or flickers, turn it off and tell us. The velocity marker and target readout may not line up in VR; they have their own switches below. G effects are never drawn in VR.",True,visible=SULTAN_ONLY+(('vr-experimental',True),),new=True),
     Control('vr-hud-test','bool','VR HUD test card',"For VR testers. Draws a test card over the whole of the frame the mod's VR HUD is drawn into: a red border, amber centre lines and nine labelled points (TL to BR). Fly for a moment, take a screenshot or a photo through the lens, and turn it off. It tells us where that frame shows in the headset. It also draws a labelled card into every other interface frame the game draws (a code number and GUI +number), so the picture names the one its ship-forward elements use.",False,visible=SULTAN_ONLY+(('vr-experimental',True),('vr-hud',True)),new=True),
-    Control('vr-crosshair','bool','VR crosshair',"Experimental VR only, and not confirmed in a headset yet. On: a crosshair floats on the game's own crosshair layer in front of you, where your guns aim. Off by default.",False,visible=SULTAN_ONLY+(('vr-experimental',True),('vr-hud',True)),new=True),
+    Control('vr-crosshair','bool','VR crosshair',"Experimental VR only, and not confirmed in a headset yet. On: a crosshair floats on the game's own crosshair layer in front of you, where your guns aim, without a hand on the in-world stick (the game shows its own crosshair only while a VR controller holds that stick). Works with every flight model. Off by default.",False,visible=(('vr-experimental',True),),new=True),
     Control('hud-scale','float','HUD size','Size of the speed readout and velocity markers.',1.,.5,2.,.05,'multiplier',visible=SULTAN_ONLY,new=True),
     Control('hud-font','choice','HUD font','Game font used for the speed readout. Compare shows a sample line in each game font.','GAMEFONT',choices=(('GAMEFONT','Game font 1'),('GAMEFONT2','Game font 2'),('GAMEFONT3','Game font 3'),('GAMEFONT4','Game font 4'),('compare','Compare all')),visible=SULTAN_ONLY+(('hud-speed-readout',True),),new=True),
     *[c for channel,title in AXIS_CHANNELS for c in _axis_controls(channel,title)],
@@ -213,6 +213,23 @@ AIR_CONTROLS=(
     Control('air-top','float','Atmosphere top','Altitude above sea level where the air ends. Drag and engine loss fade smoothly to nothing between the thick air and here. Planet gravity ends here too, easing out over the top quarter (up to 2000 u), on planets with or without air: think of it as reaching orbit.',3500.,1000.,30000.,500.,'distance',visible=AIR_ONLY,new=True),
 )
 CONTROLS+=AIR_CONTROLS
+
+# Gyurmak's Wind Turbulence (ported from gyurmak/TURBULENCE-X v3.9): Sultan Atmosphere Flight only, default off.
+TURB_ON=AIR_ONLY+(('turbulence-enabled',True),)
+TURBULENCE_CONTROLS=(
+    Control('turbulence-enabled','bool','Wind turbulence',"Gyurmak's TURBULENCE-X atmospheric and storm turbulence model. Adds smooth anti-drift disturbances and storm gusts to roll, pitch and yaw while flying in an atmosphere, fading out with air density toward orbit. Off by default.",False,visible=AIR_ONLY,new=True),
+    Control('turbulence-storms-only','bool','Storms only','On: quiet in calm air; turbulence kicks in during storm warnings, transitions and active storms. Off: light baseline air movement in calm weather that builds during storms.',False,visible=TURB_ON,new=True),
+    Control('turbulence-strength','float','Overall strength','Master scale over roll, pitch, yaw and storm gusts. 100 % keeps the original TURBULENCE-X feel.',1.,0.,2.,.05,'percent',visible=TURB_ON,new=True),
+    Control('turbulence-roll','float','Roll amplitude','Base roll disturbance share before overall strength and storm scaling.',.16,0.,.30,.01,'percent',visible=TURB_ON,new=True),
+    Control('turbulence-pitch','float','Pitch amplitude','Base pitch disturbance share before overall strength and storm scaling.',.08,0.,.20,.01,'percent',visible=TURB_ON,new=True),
+    Control('turbulence-yaw','float','Yaw amplitude','Base yaw disturbance share before overall strength and storm scaling.',.05,0.,.15,.01,'percent',visible=TURB_ON,new=True),
+    Control('turbulence-storm-multiplier','float','Storm intensity boost','Extra smooth turbulence added at full storm intensity (120 % means 2.2x baseline in a full storm).',1.20,0.,3.,.10,'percent',visible=TURB_ON,new=True),
+    Control('turbulence-storm-roll-gust','float','Storm roll gusts','Fast irregular roll gust multiplier during storm warnings and active storms.',1.55,0.,3.,.05,'multiplier',visible=TURB_ON,new=True),
+    Control('turbulence-storm-pitch-gust','float','Storm pitch gusts','Fast irregular pitch gust multiplier during storm warnings and active storms.',1.65,0.,3.,.05,'multiplier',visible=TURB_ON,new=True),
+    Control('turbulence-storm-yaw-gust','float','Storm yaw gusts','Fast irregular yaw gust multiplier during storm warnings and active storms.',1.80,0.,3.,.05,'multiplier',visible=TURB_ON,new=True),
+    Control('turbulence-storm-ramp','float','Storm ramp time','Seconds for turbulence to ramp in when a storm starts or ramps down as it clears.',22.,1.5,45.,.5,'seconds',visible=TURB_ON,new=True),
+)
+CONTROLS+=TURBULENCE_CONTROLS
 
 # T101 manual landing (Atmosphere Flight page, docs/MANUAL-LANDING.md). Stage 1: the gear and hover mode.
 LANDING_CONTROLS=(
