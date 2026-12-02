@@ -1,6 +1,6 @@
-"""Native Pl_Ship_Thrust RTPC cave and flight-thread PostEvent bridge, NMS 186923.
+"""Native Pl_Ship_Thrust RTPC cave and flight-thread PostEvent bridge, NMS 187408.
 
-Replaces the 5-byte CALL 0x2EB3CA0 (cTkAudioManager::SetRTPCValue) at 0x1789F42
+Replaces the 5-byte CALL 0x2EB81F0 (cTkAudioManager::SetRTPCValue) at 0x178DB12
 with a CALL to an executable cave. The cave gates on:
 - enabled == 1
 - R9 != 0 and R9 == target_ship_audio_obj ([ship + 0x6268], excludes NPC/AI ships)
@@ -18,18 +18,18 @@ import struct
 import native_alarms
 from native_roll_patch import Code, K
 
-SITE_RVA = 0x1789F42
-ORIGINAL = bytes.fromhex('e8599d7201')
-SETTER_RVA = 0x2EB3CA0
+SITE_RVA = 0x178DB12
+ORIGINAL = bytes.fromhex('e8d9a67201')
+SETTER_RVA = 0x2EB81F0
 POST_EVENT_EXPORT = native_alarms.POST_EVENT_EXPORT
 POST_EVENT_RVA = native_alarms.POST_EVENT_RVA
 SHIP_OBJECT = native_alarms.SHIP_OBJECT  # 0x6268: [ship+0x6268] AkGameObjectID
 PostEvent = native_alarms.PostEvent
 
 PINS = {
-    0x1789EE2: 'f30f108ec8620000488d55d0488b0d73787e05410f28d04c8b8e686200004881',
-    0x2EB3CA0: '48895c241048896c24184889742420574883ec50498bd90f29742440488bea48',
-    0x321A5F0: '488bc44889580848896810488970184c89702041574883ec704533d2498bf141',
+    0x178DAB2: 'f30f108ec8620000488d55d0488b0d938e7e05410f28d04c8b8e686200004881',
+    0x2EB81F0: '48895c241048896c24184889742420574883ec50498bd90f29742440488bea48',
+    0x321EB40: '488bc44889580848896810488970184c89702041574883ec704533d2498bf141',
 }
 
 BLOCK = 0x400
@@ -51,14 +51,14 @@ OFF_LAST_R9 = 0x40     # u64: last R9 (gameObjID) observed
 
 
 def verify(read, base, *, site=True):
-    """Verify exact-build 186923 bytes for Pl_Ship_Thrust, SetRTPCValue, PostEvent, and SHIP_OBJECT."""
+    """Verify exact-build 187408 bytes for Pl_Ship_Thrust, SetRTPCValue, PostEvent, and SHIP_OBJECT."""
     base = int(base)
     for rva, expected_hex in PINS.items():
         expected = bytes.fromhex(expected_hex)
         if read(base + rva, len(expected)) != expected:
             return False
-    # Pin [rsi + 0x6268] instruction at 0x1789EF9 (offset +0x17 inside 0x1789EE2 pin: 4c 8b 8e <disp32>)
-    load_obj = read(base + 0x1789EF9, 7)
+    # Pin [rsi + 0x6268] instruction at 0x178DAC9 (offset +0x17 inside 0x178DAB2 pin: 4c 8b 8e <disp32>)
+    load_obj = read(base + 0x178DAC9, 7)
     if load_obj[:3] != b'\x4c\x8b\x8e' or struct.unpack_from('<I', load_obj, 3)[0] != SHIP_OBJECT:
         return False
     if site and read(base + SITE_RVA, len(ORIGINAL)) != ORIGINAL:
@@ -137,7 +137,7 @@ class NativeEngineAudio:
         if post_event is not None:
             self.post_event_fn = post_event
         else:
-            address = (resolve or (lambda name: K.GetProcAddress(self.base, name)))(POST_EVENT_EXPORT)
+            address = (resolve or (lambda name: native_alarms.K.GetProcAddress(self.base, name)))(POST_EVENT_EXPORT)
             if address != self.base + POST_EVENT_RVA:
                 raise RuntimeError('PostEvent export moved')
             self.post_event_fn = PostEvent(address)

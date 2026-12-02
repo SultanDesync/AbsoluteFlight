@@ -36,20 +36,20 @@ import struct
 
 from native_roll_patch import Code
 
-APP_GLOBAL = 0x6F71768
+APP_GLOBAL = 0x6F76958
 HULL = 0xB980+0x898  # PlayerState hull (int), application+0xC1D8; 0x591980 reads [PlayerState+0x898]
-ROUTE = 0xB240D0      # player damage route (player, id, source, direction, multiplier)
-COLLISION_RETURN = 0x179FC85
-HULL_GETTER = 0x593850
+ROUTE = 0xB27640      # player damage route (player, id, source, direction, multiplier)
+COLLISION_RETURN = 0x17A3855
+HULL_GETTER = 0x596A90
 SITES = {  # name: (rva, original bytes)
-    'multiplier': (0x17A15EF, bytes.fromhex('e8dc2a38ff')),
-    'hull_first': (0x1496636, bytes.fromhex('4885db7509')),
-    'break_chance': (0x1496FBF, bytes.fromhex('f30f10a608010000')),
-    'never_kill': (0x14968D4, bytes.fromhex('4180bf0e01000000')),
+    'multiplier': (0x17A51BF, bytes.fromhex('e87c2438ff')),
+    'hull_first': (0x1499EB6, bytes.fromhex('4885db7509')),
+    'break_chance': (0x149A83F, bytes.fromhex('f30f10a608010000')),
+    'never_kill': (0x149A154, bytes.fromhex('4180bf0e01000000')),
 }
-PIN_RANGES = ((0x179EAE4, 121), (0x179FC69, 33), (0x17A1230, 19), (0x17A1289, 61), (0x17A15DD, 29),
-              (0x14965E7, 174), (0x149683B, 229), (0x1496F68, 120), (0x593850, 45))
-PIN_SHA256 = '52ea924cadea0beadb57aae17c97012f4536b33b175aba475f4a54da946625e8'
+PIN_RANGES = ((0x17A26B4, 121), (0x17A3839, 33), (0x17A4E00, 19), (0x17A4E59, 61), (0x17A51AD, 29),
+              (0x1499E67, 174), (0x149A0BB, 229), (0x149A7E8, 120), (0x596A90, 45))
+PIN_SHA256 = '641db52a395f8cfb3c7a4e4807cb53325f47b9c01e6c17f96aa5b440fc7c7069'
 IDS = {1: b'IMPACTGROUND', 2: b'IMPACTINSTANCE'}
 KINDS = {1: 'ground', 2: 'object'}
 
@@ -239,9 +239,9 @@ def hull_first_code(cave, base, data):
     c.relative(b'\x4c\x89\x3d', data+ACTIVE_DEF)            # r15 = damage definition, for C
     c.relative(b'\x83\x0d', data+APPLIED, bytes([HULL_APPLIED]))
     c.emit(bytes.fromhex('45 31 e4'))                       # r12d = 0: shields already down (r13d before 184271)
-    c.relative(b'\xe9', base+0x14968AC)
+    c.relative(b'\xe9', base+0x149A12C)
     c.label('orig')
-    c.emit(bytes.fromhex('48 85 db')); c.relative(JNE, base+0x1496644)
+    c.emit(bytes.fromhex('48 85 db')); c.relative(JNE, base+0x1499EC4)
     c.relative(b'\xe9', base+rva+5)
     return c.finish()
 
@@ -272,10 +272,10 @@ def never_kill_code(cave, base, data):
     c.label('capped')
     c.relative(b'\x83\x0d', data+APPLIED, bytes([CAPPED]))
     c.label('done')
-    c.relative(b'\xe9', base+0x1496900)
+    c.relative(b'\xe9', base+0x149A180)
     c.label('orig')
-    c.emit(SITES['never_kill'][1]); c.relative(JE, base+0x1496900)
-    c.relative(b'\xe9', base+0x14968DE)
+    c.emit(SITES['never_kill'][1]); c.relative(JE, base+0x149A180)
+    c.relative(b'\xe9', base+0x149A15E)
     return c.finish()
 
 

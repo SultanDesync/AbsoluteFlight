@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 import runtime_config
 from rotation_sustained_envelope import ENVELOPE as SUSTAINED_ENVELOPE, freeze_windows, manifest as sustained_manifest
 
-EXE_SHA256 = '966bad4d8a665dd65a593c5e55f0a8e8b5029ffaae176f016c4b283a46630075'
+EXE_SHA256 = '6b656b4f213c0f310e5a5b89f684829913f21812b67cae8aa846c480d0f12521'
 CONFIG_NAME = 'rotation-validation.local.json'
 RETAINED = []
 
@@ -177,8 +177,8 @@ class RotationValidation:
         if not K.QueryPerformanceFrequency(C.byref(frequency)) or frequency.value <= 0:
             raise RuntimeError('T66 native high-resolution clock unavailable')
         self.frequency = frequency.value
-        self.metadata = {'schema_version': 1, 'file_version': '186923',
-                         'steam_buildid': '26924890', 'exe_sha256': EXE_SHA256,
+        self.metadata = {'schema_version': 1, 'file_version': '187408',
+                         'steam_buildid': '27085133', 'exe_sha256': EXE_SHA256,
                          'evidence_kind': 'native_receipt', 'session_id': self.plan['session_id'],
                          'process_id': str(os.getpid()), 'ship_id': str(bridge.fixture['ship']),
                          'body_id': str(bridge.fixture['body']), 'ship_class': str(bridge.fixture['ship_class']),

@@ -26,20 +26,20 @@ import struct
 
 from native_roll_patch import Code
 
-APP_GLOBAL = 0x6F71768
-GETTER = 0x144BC10                 # the controller getter (pinned: its frontend gate and slot +0x20 jump)
-GETTER_BYTES = bytes.fromhex('4c8bc9488b0d4e5bb2058b8168bf890085c0740883f802740332c0c3488b8998b09500458b4908488b0148ff6020')
-WRAPPER = 0x2CADDD0                # manager slot +0x20: refresh, then jmp CORE
+APP_GLOBAL = 0x6F76958
+GETTER = 0x144F400                 # the controller getter (pinned: its frontend gate and slot +0x20 jump)
+GETTER_BYTES = bytes.fromhex('4c8bc9488b0d4e75b2058b8178bf890085c0740883f802740332c0c3488b89a8b09500458b4908488b0148ff6020')
+WRAPPER = 0x2CB1E70                # manager slot +0x20: refresh, then jmp CORE
 WRAPPER_BYTES = bytes.fromhex('48895c240848896c24104889742418574883ec20418bf8418bd9458bc18bf2488be9e849200000448bcb448bc78bd6'
                               '488bcd488b5c2430488b6c2438488b7424404883c4205fe96522ffff')
-REFRESH, CORE = 0x2CAFE40, 0x2CA0080
+REFRESH, CORE = 0x2CB3EE0, 0x2CA4120
 SITE_SIZE = 10                     # mov [rsp+8], rbx; mov [rsp+0x10], rbp
 CONTINUE = WRAPPER+SITE_SIZE
-FRONTEND, MANAGER = 0x89BF68, 0x95B098
+FRONTEND, MANAGER = 0x89BF78, 0x95B0A8
 DEFAULT_PORT, PORT_STRIDE, PORT_BLOCK, BLOCK_FRAME, PORT_MAX = 0x18, 0x470, 0x5B0, 0x20, 5
 # The core and validation helper the cave's port and frame reads come from (pinned, not called).
-PIN_RANGES = ((GETTER, len(GETTER_BYTES)), (WRAPPER, len(WRAPPER_BYTES)), (CORE, 0x8D), (0x1863330, 0x50))
-PIN_SHA256 = '5d0c3172d17763ac76eac9e3d427fbafac7c0670ee81c712db428706d073fb1e'  # sha256 over PIN_RANGES of the exe (186923)
+PIN_RANGES = ((GETTER, len(GETTER_BYTES)), (WRAPPER, len(WRAPPER_BYTES)), (CORE, 0x8D), (0x1866FB0, 0x50))
+PIN_SHA256 = '293c871e519a1d4913a2f2ddeb4017748e7f2f6d765704d16dcf6d41b62e6ae7'  # sha256 over PIN_RANGES of the exe (187408)
 
 HELD, PRESSED, HELD_CONFIRM, RELEASED, HELD_OVER, CANCELED = range(6)  # cTkInputValidation
 CONFIRM_FRAMES = 50                # 0x185BE10: HeldConfirm after 0x32 frames

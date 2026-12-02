@@ -14,23 +14,23 @@ from ai_evasion_model import EvasionObserver, tuning_values
 from ai_pilots import wanted_mode
 from pilot_boundary import local_player_ship
 
-APP_GLOBAL = 0x6F71768
-MANAGER_FROM_APP = 0x6CDFB0
-GUN_LOOKUP_CALLER = 0x174FBB9
+APP_GLOBAL = 0x6F76958
+MANAGER_FROM_APP = 0x6CDFC0
+GUN_LOOKUP_CALLER = 0x1753789
 ROW_SIZE = 0xD0
 DISPERSION = 0xB4
 MAX_SPREAD = 60.0  # Native scale <=1/3, well below its [0,1] saturation.
 # Below detour entries, including the exact native call that resolves lookup 1751120.
 PINS = {
-    0x174FB02: bytes.fromhex('448bb1740a0000bf010000000f2970b8498bd90f2978a84d8be8488bf1'),
-    0x174FBB4: bytes.fromhex('e897a00000448ba6007d00004889442460'),
-    0x174FC9C: bytes.fromhex('488b442460f30f102d1fbf4a034885c07408f30f10a8b4000000f30f5e2d1ac14a03'),
-    0x174FD5C: bytes.fromhex('0f57c9f30f5fcd0f28ef660f5ad0f30f5de9'),
-    0x174FD89: bytes.fromhex('0f59eb0f285d800f585d900f586c2450'),
-    0x174FF01: bytes.fromhex('488d44245048894424200f11442460e8bbfce5ff'),
-    0x1759CE8: bytes.fromhex('488d5368488b5c2430488b7424384883c4205fe9d0010000'),
-    0x1759D00: bytes.fromhex('488d5318488b5c2430488b7424384883c4205fe9b8010000'),
-    0x4BFBDD8: struct.pack('<f', 180.),
+    0x17536D2: bytes.fromhex('448bb1740a0000bf010000000f2970b8498bd90f2978a84d8be8488bf1'),
+    0x1753784: bytes.fromhex('e897a00000448ba6007d00004889442460'),
+    0x175386C: bytes.fromhex('488b442460f30f102d8fd44a034885c07408f30f10a8b4000000f30f5e2d8ad64a03'),
+    0x175392C: bytes.fromhex('0f57c9f30f5fcd0f28ef660f5ad0f30f5de9'),
+    0x1753959: bytes.fromhex('0f59eb0f285d800f585d900f586c2450'),
+    0x1753AD1: bytes.fromhex('488d44245048894424200f11442460e81bfce5ff'),
+    0x175D8B8: bytes.fromhex('488d5368488b5c2430488b7424384883c4205fe9d0010000'),
+    0x175D8D0: bytes.fromhex('488d5318488b5c2430488b7424384883c4205fe9b8010000'),
+    0x4C00F18: struct.pack('<f', 180.),
 }
 
 

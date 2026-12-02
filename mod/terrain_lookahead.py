@@ -17,10 +17,10 @@ import math
 import struct
 import threading
 
-TERRAIN_GLOBALS = 0x5016E60   # cGcTerrainGlobals
+TERRAIN_GLOBALS = 0x501BF20   # cGcTerrainGlobals
 BUDGETS = 0x264               # NumGeneratorCalls, NumPolygoniseCalls, NumPostPolygoniseCalls (int each)
 VANILLA_BUDGETS = (8, 8, 8)
-ENVIRONMENT_GLOBALS = 0x53434B0
+ENVIRONMENT_GLOBALS = 0x5348570
 FADE = 0x5C4                  # FloraFadeTimeMax, FloraFadeTimeMin (float each)
 VANILLA_FADE = (2.25, 0.6)
 MAP_CELL = 0x10               # region map: focus grid cell, int[3]
@@ -35,13 +35,13 @@ PLANET_SLOTS = 6
 
 PINS = {
     # SetupRegionMap stores pointers to the three terrain budgets (read live).
-    0x16AF4DB: bytes.fromhex('837b5000488d05de7b9603488983b03c0000488d05d47b9603488983b83c0000488d05ca7b9603488983c03c0000'),
+    0x16B30AB: bytes.fromhex('837b5000488d05ce909603488983b03c0000488d05c4909603488983b83c0000488d05ba909603488983c03c0000'),
     # Region map update: its observer position read and its 32-unit grid snap. Not its prologue: our own
     # hook patches a jump there (0.2.1-dev.2 live check read that as a mismatch); BUILD_HASH covers it.
-    0x12AA85B: bytes.fromhex('410f105f300f5c9bc0340d00'),
-    0x12AAA04: bytes.fromhex('f30f10357cee94030f28c1f30f59c60f28f90f11'),
+    0x12ADE1B: bytes.fromhex('410f105f300f5c9bc0340d00'),
+    0x12ADFC4: bytes.fromhex('f30f1035fc0995030f28c1f30f59c60f28f90f11'),
     # Planet update: map update called with the stack observer copy (rdx = rsp+0x80), result unused.
-    0x16A82AF: bytes.fromhex('4d8bc6488d942480000000488d8f703c0000e8ca24c0ff'),
+    0x16ABE7F: bytes.fromhex('4d8bc6488d942480000000488d8f703c0000e8ba1ec0ff'),
 }
 
 

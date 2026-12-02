@@ -26,20 +26,20 @@ import struct
 
 from native_roll_patch import Code
 
-APP_GLOBAL = 0x6F71768
-WRAPPER = 0x2CADD90                # manager slot +0x28: refresh, then jmp CORE
+APP_GLOBAL = 0x6F76958
+WRAPPER = 0x2CB1E30                # manager slot +0x28: refresh, then jmp CORE
 WRAPPER_BYTES = bytes.fromhex('48895c24084889742410574883ec20418bd88bfa488bf1e894200000448bc38bd7488bce488b5c2430488b7424'
                               '384883c4205fe9a81effff')
-CORE, SET_HEAD, SET_FORCE, GETTER = 0x2C9FC70, 0x2C9FB70, 0x2CA5C60, 0x144BC40
+CORE, SET_HEAD, SET_FORCE, GETTER = 0x2CA3D10, 0x2CA3C10, 0x2CA9D00, 0x144F430
 SITE_SIZE = 10                     # mov [rsp+8], rbx; mov [rsp+0x10], rsi
 CONTINUE = WRAPPER+SITE_SIZE
-MANAGER = 0x95B098
+MANAGER = 0x95B0A8
 DEFAULT_PORT, PORT_STRIDE, PORT_BLOCK, PORT_MAX = 0x18, 0x470, 0x5B0, 5
 SET_FORCED, SET_COUNT, SET_LIST = 0x80, 0x64, 0x68  # in the port block (0x2C97360, 0x2C9D450)
 # The core, the set reader and setter the cave's port and set reads come from (pinned, not called). Not the scalar getter:
 # the release mod hooks it for ship pitch/yaw (AbsoluteHOTASScalar), so its first bytes are a jump live (0.2.3-dev.7).
 PIN_RANGES = ((WRAPPER, len(WRAPPER_BYTES)), (CORE, 0xD1), (SET_HEAD, 0x2A), (SET_FORCE, 0x66))
-PIN_SHA256 = 'd2605b51be88eb7af81294c5377032a3afa27a9a6261544c5c3fbb0c84620e45'  # sha256 over PIN_RANGES of the exe (186923)
+PIN_SHA256 = '7ee7f63933c86d6cfd7c5307ad342217be8a095c8bca08ac4981ca597dea05f9'  # sha256 over PIN_RANGES of the exe (187408)
 
 VEHICLE_MODE = 16                  # cGcActionSetType.VehicleMode
 STEER, THRUST, BRAKE = 0x8D, 0x8E, 0x8F

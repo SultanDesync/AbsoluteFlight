@@ -1,6 +1,6 @@
 """T121: pick the ship's power mode from a button (user 2026-11-13: "a cycle back/forward switch or direct to each setting").
 
-Build 186923 / Steam 26924890 (re-verified from 185034): the game's Cycle Power handler
+Build 187408 / Steam 27085133 (re-verified from 186923): the game's Cycle Power handler
 (0x1793E09..0x1793F48, in cGcSpaceshipComponent::UpdateControlled) does three things on a press of action 0x2C:
 - ship+0x675C = (value + 1) % 4. Names from its own table: 0 BALANCED, 1 GUNS, 2 ENGINE, 3 SHIELD.
 - ship+0x6760 = the game time float at module+0x7244DA4; the HUD shows the power indicator while
@@ -15,29 +15,29 @@ import struct
 
 POWER_OFFSET = 0x675C  # ship: power selection (dword)
 POWER_TIME_OFFSET = 0x6760  # ship: game time of the last change (float)
-GAME_TIME = 0x7244DA4  # module: the game time the handler stamps (float)
+GAME_TIME = 0x7249F94  # module: the game time the handler stamps (float)
 MODES = ('balanced', 'weapons', 'engines', 'shields')
 # Button action -> what it asks for: a step round the game's own order, or one mode.
 ACTIONS = {'mod.power-next': 'next', 'mod.power-previous': 'previous',
            **{'mod.power-'+name: index for index, name in enumerate(MODES)}}
 
-APP_GLOBAL = 0x6F71768  # cGcApplication::Data
-NOTICE_QUEUE_OFFSET = 0x86E470  # app: HUD text notice receiver
+APP_GLOBAL = 0x6F76958  # cGcApplication::Data
+NOTICE_QUEUE_OFFSET = 0x86E480  # app: HUD text notice receiver
 APP_ICONS_OFFSET = 0x60  # app: HUD icon resource handle array
 ICON_BASE_INDEX = 0x105A  # icon table: base slot index for power icons
-NAME_TABLE = 0x4BCC8E0  # .rdata: 4 x 32-byte UI_POWER_SETTING_* entries
+NAME_TABLE = 0x4BD1A20  # .rdata: 4 x 32-byte UI_POWER_SETTING_* entries
 NAME_STRIDE = 0x20
-CHANGED_KEY = 0x4BCAA18  # .rdata: UI_POWER_SETTING_CHANGED
-CHANGED_ALT_KEY = 0x4BCAA38  # .rdata: UI_POWER_SETTING_CHANGED_ALT
-ICON_IDS_RVA = 0x4B589C0  # .rdata: 4 x int32 icon indices (162, 120, 152, 142)
-NOTICE_COLOUR_RVA = 0x63BC710  # .data: 4 x float notice colour
-NOTICE_DURATION_RVA = 0x4BFB8FC  # .rdata: float 1.5s notice duration
+CHANGED_KEY = 0x4BCFBA0  # .rdata: UI_POWER_SETTING_CHANGED
+CHANGED_ALT_KEY = 0x4BCFB58  # .rdata: UI_POWER_SETTING_CHANGED_ALT
+ICON_IDS_RVA = 0x4B5DAD0  # .rdata: 4 x int32 icon indices (162, 120, 152, 142)
+NOTICE_COLOUR_RVA = 0x63C1910  # .data: 4 x float notice colour
+NOTICE_DURATION_RVA = 0x4C00A3C  # .rdata: float 1.5s notice duration
 NOTICE_TAG = 0x41EB3474  # cycle power notice arg5 tag
 
-LOC_TABLE_GET_RVA = 0x1CE900
-LOC_LOOKUP_ID_RVA = 0x2C493B0
-LOC_LOOKUP_OPT_RVA = 0x2C49580
-NOTICE_FN_RVA = 0x9D71C0
+LOC_TABLE_GET_RVA = 0x1CEA00
+LOC_LOOKUP_ID_RVA = 0x2C4D3D0
+LOC_LOOKUP_OPT_RVA = 0x2C4D5A0
+NOTICE_FN_RVA = 0x9DA730
 
 EXPECTED_NAMES = (
     b'UI_POWER_SETTING_BALANCED'.ljust(NAME_STRIDE, b'\0')
@@ -48,16 +48,16 @@ EXPECTED_NAMES = (
 EXPECTED_ICON_IDS = struct.pack('<4i', 162, 120, 152, 142)
 EXPECTED_DURATION = 1.5
 
-PINS = {  # rva -> bytes at that rva (exe on disk, build 186923)
-    0x1793E09: ('8b865c67000033dbffc083f8040f4cd8899e5c670000f30f10057d0fab05f30f118660670000c685c02c000000'
-                'c6858815000000e8beaaa3fe488d0d978a43034863fb488bd748c1e2054803d1488bc8e852554b01'),
-    0x1793E86: 'e875aaa3fe488d0d866b430385db488d159d6b4303480f44d14533c0488bc8e8d6564b01',
-    0x1793EDA: ('488b1587d87d054c8d3d18c186fe496384bfc089b5044c8d0d1988c204c6442450000f28d6c644244800c644244000'
-                'f3440f11642438488d0c40488b4260488d895a100000c6442430004c8d04c8488d8a70e486004c89442428488d95c02c'
-                '0000c74424207434eb41e8783224ff'),
+PINS = {  # rva -> bytes at that rva (exe on disk, build 187408)
+    0x17979D9: ('8b865c67000033dbffc083f8040f4cd8899e5c670000f30f10059d25ab05f30f118660670000c685c02c000000'
+                'c6858815000000e8ee6fa3fe488d0d07a043034863fb488bd748c1e2054803d1488bc8e8a2594b01'),
+    0x1797A56: 'e8a56fa3fe488d0d3e81430385db488d15ed804303480f44d14533c0488bc8e8265b4b01',
+    0x1797AAA: ('488b15a7ee7d054c8d3d488586fe496384bfd0dab5044c8d0d499ec204c6442450000f28d6c644244800c644244000'
+                'f3440f11642438488d0c40488b4260488d895a100000c6442430004c8d04c8488d8a80e486004c89442428488d95c02c'
+                '0000c74424207434eb41e8182c24ff'),
     NOTICE_FN_RVA: '488bc448895808488970104889781855488da8c8fdffff4881ec30030000448b81a4020000498bf10f2970e80f28f248',
-    LOC_TABLE_GET_RVA: '4883ec2865488b042558000000b9481d0000488b008b040139054a21d3060f8fe6000000488d05d598d2064883c428c3',
-    LOC_LOOKUP_ID_RVA: '4889742410574883ec20488b05a7a69800488bfa488bf1483942187538488b058ca6980048394210752b488b0577a698',
+    LOC_TABLE_GET_RVA: '4883ec2865488b042558000000b9481d0000488b008b040139053a72d3060f8fe6000000488d05c5e9d2064883c428c3',
+    LOC_LOOKUP_ID_RVA: '4889742410574883ec20488b05c7b69800488bfa488bf1483942187538488b05acb6980048394210752b488b0597b698',
     LOC_LOOKUP_OPT_RVA: '48896c24104889742418574883ec400f57c0498be8488bf2488bf90f114424200f114424304885d27446440fb60a4533',
 }
 
@@ -84,7 +84,7 @@ def _f32(read, address):
 
 
 def verify(read, base):
-    """True when every pinned Cycle Power instruction and .rdata table matches build 186923."""
+    """True when every pinned Cycle Power instruction and .rdata table matches build 187408."""
     try:
         for rva, expected in PINS.items():
             if read(base + rva, len(expected) // 2).hex() != expected:

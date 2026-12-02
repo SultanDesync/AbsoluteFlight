@@ -29,29 +29,29 @@ import struct
 
 from native_roll_patch import Code
 
-SETTER = 0x187F750
-APP_GLOBAL = 0x6F71768
-OWNER_OFFSET = 0x733220  # application + this == publisher identity (RDI): HUD manager app+0x733180, +0xA0
-ATTACHMENT_OFFSET = 0x72CFE8  # application: attachment handle (qword)
-FRONTEND_OFFSET = 0x89BF68  # application: frontend state (dword), 0 in game
+SETTER = 0x1883320
+APP_GLOBAL = 0x6F76958
+OWNER_OFFSET = 0x733230  # application + this == publisher identity (RDI): HUD manager app+0x733190, +0xA0
+ATTACHMENT_OFFSET = 0x72CFF8  # application: attachment handle (qword)
+FRONTEND_OFFSET = 0x89BF78  # application: frontend state (dword), 0 in game
 COMBAT_OFFSET = 0x57AB0D  # application: combat flag (byte)
 ALTERNATE_OFFSET = 0xFEC9C  # publisher: alternate upload destination (byte)
 SHIP_ACTIVE_OFFSET = 0x60C8  # ship component: active (byte, 1)
 SHIP_ZERO_OFFSETS = (0x6730, 0x675C, 0x6430, 0x7318)  # ship component: planetary (byte), power, follow, landing
 SHIP_POWER_OFFSET = 0x675C  # ship component: power selection (dword); production admits 0..3 (T119)
-VR_MODE_GLOBAL = 0x6EF5660  # nonzero: VR display; the seam is qualified for flat play only
-SITES = {'vignette': 0x9A5B1C, 'greyout': 0x9A5216}
-FLASH_SITES = {'flash_pub': 0x9A52C1, 'flash_upd': 0x930849}
-# Exact-build code pins for 186923 (validated by tools/game_update.py verify).
+VR_MODE_GLOBAL = 0x6EFA860  # nonzero: VR display; the seam is qualified for flat play only
+SITES = {'vignette': 0x9A913C, 'greyout': 0x9A8836}
+FLASH_SITES = {'flash_pub': 0x9A88E1, 'flash_upd': 0x933DB9}
+# Exact-build code pins for 187408 (validated by tools/game_update.py verify).
 PINS = {
-    0x9308CB: bytes.fromhex('837f20007518488d8f902d1100e803770b00488d8fa0000000e867370700'),
-    0x9A51F0: bytes.fromhex('f30f104598488d15a4001704f30f109f741d1100410f28d08b0ff30f11742428f30f11442420e835a5ed00'),
-    0x9A5277: bytes.fromhex('488b05eac45c06f30f104d98f30f10800c3273000f2fc70f10980032730076070f28cb0fc6cbff8b0f488d15a1071b040f28c3f30f114c24280fc6c3aa0f28d30fc6db55f30f11442420e88aa4ed00'),
-    0x9A5849: bytes.fromhex('488b05102a060548897308f30f100504ad9804f30f100de0ac9804f30f11459cf30f114d9480784c00f3440f117c24707430488b05e6be5c06f30f5cc8f30f1080e0640200f3410f59cef30f5cc1f30f11459cf30f5888e0640200f30f114d94eb40e8806182ff837810057535488b05abbe5c06f30f1080bce930000f2fc77621488d442470498bd54c8d4d9448894424204c8d459ce87c130000f3440f107c2470'),
-    0x9A5AED: bytes.fromhex('8b0f488d15d2f71604f30f11742428bbb01d1100488bf70f101c1f0f28c30f28d30fc6c3aa0fc6db55f30f11442420e82f9ced00'),
-    0x9307E0: bytes.fromhex('4883ec38f30f10898c0000000f57c00f2fc80f281517bfa8057610488b05660f64060f109000327300eb0c33c0660fc4d006660fc4d0078b89a000000085c9742d0f28c2488d151d5222040f28ca0fc6c2ff0f28da0fc6caaaf30f114424280fc6da55f30f114c2420e802eff4004883c438c3'),
-    0x187F750: bytes.fromhex('48895c24084889742410574883ec504c8b0d0246680533ff0f297424400f28f3'),
-    0x187F829: bytes.fromhex('f30f108c24880000000f28dff30f109424800000000f14d10f14de0f16da0f1118808ec0'),
+    0x933E3B: bytes.fromhex('837f20007518488d8f902d1100e803770b00488d8fa0000000e817380700'),
+    0x9A8810: bytes.fromhex('f30f104598488d15cc1a1704f30f109f741d1100410f28d08b0ff30f11742428f30f11442420e8e5aaed00'),
+    0x9A8897: bytes.fromhex('488b05bae05c06f30f104d98f30f10801c3273000f2fc70f10981032730076070f28cb0fc6cbff8b0f488d1591221b040f28c3f30f114c24280fc6c3aa0f28d30fc6db55f30f11442420e8'),
+    0x9A8E69: bytes.fromhex('488b050045060548897308f30f1005a4c79804f30f100d80c79804f30f11459cf30f114d9480784c00f3440f117c24707430488b05b6da5c06f30f5cc8f30f1080e0640200f3410f59cef30f5cc1f30f11459cf30f5888e0640200f30f114d94eb40e8602c82ff837810057535488b057bda5c06f30f1080bce930000f2fc77621488d442470498bd54c8d4d9448894424204c8d459ce87c130000f3440f107c2470'),
+    0x9A910D: bytes.fromhex('8b0f488d15fa111704f30f11742428bbb01d1100488bf70f101c1f0f28c30f28d30fc6c3aa0fc6db55f30f11442420e8dfa1ed00'),
+    0x933D50: bytes.fromhex('4883ec38f30f10898c0000000f57c00f2fc80f2815a7dba8057610488b05e62b64060f109010327300eb0c33c0660fc4d006660fc4d0078b89a000000085c9742d0f28c2488d15bd6d22040f28ca0fc6c2ff0f28da0fc6caaaf30f114424280fc6da55f30f114c2420e862f5f4004883c438c3'),
+    0x1883320: bytes.fromhex('48895c24084889742410574883ec504c8b0dea5b680533ff0f297424400f28f3'),
+    0x18833F9: bytes.fromhex('f30f108c24880000000f28dff30f109424800000000f14d10f14de0f16da0f1118808ec0'),
 }
 BLOCK = 0x400
 DATA_SIZE = 128

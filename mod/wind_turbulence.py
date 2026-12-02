@@ -1,4 +1,4 @@
-"""Gyurmak's Wind Turbulence (ported from gyurmak/TURBULENCE-X v3.9), NMS 186923 / Steam 26924890.
+"""Gyurmak's Wind Turbulence (ported from gyurmak/TURBULENCE-X v3.9), NMS 187408 / Steam 27085133.
 
 Atmospheric and storm disturbance model layered onto Sultan Atmosphere Flight:
 - Independent smooth anti-drift signals for roll, pitch and yaw.
@@ -17,16 +17,16 @@ import struct
 
 from planetary_hud import process_read
 
-APP_GLOBAL = 0x6F71768
+APP_GLOBAL = 0x6F76958
 SKY_OFFSET = 0x57A050
 STORM_STATE_IN_SKY = 0x584
 STORM_STATE_OFFSET = SKY_OFFSET + STORM_STATE_IN_SKY  # 0x57A5D4
 
-# Build 186923 / Steam 26924890: cGcPlanet::UpdateWeather + cGcSky::SetStormState.
+# Build 187408 / Steam 27085133: cGcPlanet::UpdateWeather + cGcSky::SetStormState.
 PINS = {
-    0x16A91B9: bytes.fromhex('4539b2d4a55700498d8a50a05700740f418bd6e89f3ac9ff'),
-    0x16A91D1: bytes.fromhex('4c8b1590858c05'),
-    0x133D1EB: bytes.fromhex('89b584050000'),
+    0x16ACD89: bytes.fromhex('4539b2d4a55700498d8a50a05700740f418bd6e86f36c9ff'),
+    0x16ACDA1: bytes.fromhex('4c8b15b09b8c05'),
+    0x134098B: bytes.fromhex('89b584050000'),
 }
 
 STORM_LEVELS = {0: 0.0, 1: 0.18, 2: 0.62, 3: 1.0, 4: 0.22}

@@ -22,16 +22,16 @@ The game has no numpad keys (cTkInputEnum), so the moved keys go to the right-ha
 import ctypes as C
 import hashlib
 
-APP_GLOBAL = 0x6F71768
+APP_GLOBAL = 0x6F76958
 SAVED = 0x307C78                   # app + this: the saved settings' CustomBindingsPC (in effect)
 WORKING = 0x30EA08                 # app + this: the options pages' working copy (what Apply saves)
-COPY, COPY_END = 0x1CB3B0, 0x1CB4A6
-RESIZE, RESIZE_END = 0x1CB2F0, 0x1CB3AD
-PAGE_SITE = 0x6F53A7               # mov rbx,[app]; mov rdi,rcx; add rbx,30E9F8h (General page's working copy)
-APPLY_SITE = 0x6F5CE6              # saved = app+307C68; compare; dialog; Apply: copy working over saved (0x1BFB90)
+COPY, COPY_END = 0x1CB4B0, 0x1CB5A6
+RESIZE, RESIZE_END = 0x1CB3F0, 0x1CB4AD
+PAGE_SITE = 0x6F8787               # mov rbx,[app]; mov rdi,rcx; add rbx,30E9F8h (General page's working copy)
+APPLY_SITE = 0x6F90E1              # saved = app+307C68; compare; dialog; Apply: copy working over saved (0x1BFB90)
 ENTRY = 0xA0
 PIN_RANGES = ((COPY, COPY_END-COPY), (RESIZE, RESIZE_END-RESIZE), (PAGE_SITE, 0x11), (APPLY_SITE, 0x49))
-PIN_SHA256 = '30e21525e838a78d7b53867bbcbad7854daba041abbd5ccbfa653238d59d1083'  # sha256 over PIN_RANGES, 186923
+PIN_SHA256 = '714b4f1cd3ddd81db35baea4c70ac2d0ec6f9ff637330ac18eb19235b6a562e6'  # sha256 over PIN_RANGES, 187408
 
 SHIP, QUICK = 'ShipControls', 'ShipQuickMenu'
 # (action set, action, key): every stock ship binding on a key the keyboard layout uses, moved to the right side
