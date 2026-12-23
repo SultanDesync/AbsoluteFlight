@@ -1,19 +1,12 @@
-"""T59 native digital actions: HOTAS buttons bound straight to the game's own actions, build 183877 / Steam 26295378.
+"""GOG 187408 digital actions. Manager slot 0x20 points directly at the core.
+GOG omits the Steam Input refresh wrapper. The first two stores are relocatable and
+the trampoline resumes at CORE+10. The active port is still manager+0x18, and
+the port array starts at manager+0x5F0 with stride 0x470.
 
-Static research: research/re-log/2026-10-16_codex_native-actions-static.md (build 180836) and
-research/re-log/2026-10-28_claude_native-actions-183791.md (this build). Every digital query reaches the input
-manager's slot +0x20, the wrapper 0x2CA55C0 (`bool Digital(manager, action, validation, port)`: RCX, EDX, R8D, R9D,
-result AL): gameplay code through the controller getter 0x1445760, which first returns false unless the frontend
-state app+0x89BEA8 is 0 or 2, and the quick menu and other UI by calling the slot directly (0x15548BF: Quick_Left,
-Pressed, port -1; 0.2.3-dev.2 live: a cave on the getter never saw them). The wrapper refreshes the action from Steam
-and tail-jumps the core 0x2C97870, which resolves the port (-1 = manager+0x18) and hands the port block
-manager+port*0x470+0x5B0 to 0x185BE10: Held, Pressed (down this frame), HeldConfirm (held 50 frames), Released (up this
-frame), HeldOver, Canceled, from the action's record and the block's frame counter (+0x20).
-
-One cave at the wrapper's entry (its first 10 bytes become a jmp). It calls the original first, so every native
+One cave at the core's entry (its first 10 bytes become a jmp). It calls the original first, so every native
 read and its stateful records still run once. Only a false native answer can become true, and only when the cave is
 enabled, the action is in the table and the query is for the manager's active port. The frontend gate stays the
-game's: gameplay queries that fail it never reach the wrapper. The answer comes from a per-action table the runtime
+game's: gameplay queries that fail it never reach the core. The answer comes from a per-action table the runtime
 writes (held level, press and release counters) and the game's own frame counter: a new press is stamped with the
 frame of the first query that sees it, so Pressed is true for exactly that frame however many consumers ask, and
 HeldConfirm counts 50 frames from it. Canceled stays native.
@@ -26,23 +19,21 @@ import struct
 
 from native_roll_patch import Code
 
-APP_GLOBAL = 0x6F76958
-GETTER = 0x144F400                 # the controller getter (pinned: its frontend gate and slot +0x20 jump)
-GETTER_BYTES = bytes.fromhex('4c8bc9488b0d4e75b2058b8178bf890085c0740883f802740332c0c3488b89a8b09500458b4908488b0148ff6020')
-WRAPPER = 0x2CB1E70                # manager slot +0x20: refresh, then jmp CORE
-WRAPPER_BYTES = bytes.fromhex('48895c240848896c24104889742418574883ec20418bf8418bd9458bc18bf2488be9e849200000448bcb448bc78bd6'
-                              '488bcd488b5c2430488b6c2438488b7424404883c4205fe96522ffff')
-REFRESH, CORE = 0x2CB3EE0, 0x2CA4120
-SITE_SIZE = 10                     # mov [rsp+8], rbx; mov [rsp+0x10], rbp
-CONTINUE = WRAPPER+SITE_SIZE
-FRONTEND, MANAGER = 0x89BF78, 0x95B0A8
-DEFAULT_PORT, PORT_STRIDE, PORT_BLOCK, BLOCK_FRAME, PORT_MAX = 0x18, 0x470, 0x5B0, 0x20, 5
-# The core and validation helper the cave's port and frame reads come from (pinned, not called).
-PIN_RANGES = ((GETTER, len(GETTER_BYTES)), (WRAPPER, len(WRAPPER_BYTES)), (CORE, 0x8D), (0x1866FB0, 0x50))
-PIN_SHA256 = '293c871e519a1d4913a2f2ddeb4017748e7f2f6d765704d16dcf6d41b62e6ae7'  # sha256 over PIN_RANGES of the exe (187408)
+APP_GLOBAL = 0x6F897A8
+GETTER = 0x1447170                 # the controller getter (pinned: its frontend gate and slot +0x20 jump)
+GETTER_BYTES = bytes.fromhex('4c8bc9488b0d2e26b4058b8158bf890085c0740883f802740332c0c3488b8988b09500458b4908488b0148ff6020')
+ENTRY_BYTES = bytes.fromhex('48895c240848896c2410')
+CORE = 0x2C99EE0
+SITE_SIZE = len(ENTRY_BYTES)                     # mov [rsp+8], rbx; mov [rsp+0x10], rbp
+CONTINUE = CORE+SITE_SIZE
+FRONTEND, MANAGER = 0x89BF58, 0x95B088
+DEFAULT_PORT, PORT_STRIDE, PORT_BLOCK, BLOCK_FRAME, PORT_MAX = 0x18, 0x470, 0x5F0, 0x20, 5
+# The validation helper the cave's port and frame reads come from (pinned, not called).
+PIN_RANGES = ((GETTER, len(GETTER_BYTES)), (CORE, 0x8D), (0x185EDF0, 0x50))
+PIN_SHA256 = '22f13838c8c1ba1e10fb477b711efc4c26d192129488fc007de18b75c680af67'  # sha256 over PIN_RANGES of the exe (187408)
 
 HELD, PRESSED, HELD_CONFIRM, RELEASED, HELD_OVER, CANCELED = range(6)  # cTkInputValidation
-CONFIRM_FRAMES = 50                # 0x185BE10: HeldConfirm after 0x32 frames
+CONFIRM_FRAMES = 50                # 0x185EDF0: HeldConfirm after 0x32 frames
 COUNT = 0x110                      # action ids 0..0x10F (cGcInputActions up to Player_InteractSecondary 0x103)
 ENTRY = 0x20                       # held, press seq, release seq, seen press, seen release, down frame, up frame
 ENABLED, HITS, TABLE = 0x00, 0x08, 0x40
@@ -59,10 +50,10 @@ JE, JNE, JA, JAE, JZ = b'\x0f\x84', b'\x0f\x85', b'\x0f\x87', b'\x0f\x83', b'\x0
 
 
 def verify(read, base):
-    """True only when every pinned range matches build 183791 and the site holds its original bytes."""
+    """True only when every pinned range matches GOG 187408 and the site holds its original bytes."""
     h = hashlib.sha256()
     for rva, size in PIN_RANGES: h.update(read(base+rva, size))
-    return h.hexdigest() == PIN_SHA256 and read(base+WRAPPER, SITE_SIZE) == WRAPPER_BYTES[:SITE_SIZE]
+    return h.hexdigest() == PIN_SHA256 and read(base+CORE, SITE_SIZE) == ENTRY_BYTES
 
 
 def cave_code(cave, base, data):
@@ -123,8 +114,8 @@ def cave_code(cave, base, data):
     c.emit(bytes.fromhex('31 c0'))
     c.label('done')
     c.emit(bytes.fromhex('48 83 c4 28 41 5c 5f 5e 5b c3'))
-    c.label('original')                                      # the replaced 10 bytes, then the rest of the wrapper
-    c.emit(WRAPPER_BYTES[:SITE_SIZE]); c.relative(b'\xe9', base+CONTINUE)
+    c.label('original')                                      # the replaced 10 bytes, then the rest of the core
+    c.emit(ENTRY_BYTES); c.relative(b'\xe9', base+CONTINUE)
     return c.finish()
 
 
@@ -134,7 +125,7 @@ def site_patch(site, cave):
 
 class NativeActions:
     """Owns the cave and table for the life of the process. step() is the only writer of the table's inputs;
-    install()/restore() take the runtime's all-thread code writer (the wrapper runs on several game threads)."""
+    install()/restore() take the runtime's all-thread code writer (the core runs on several game threads)."""
     EDGE_MS = 150  # a press or release no query took by then is dropped (opening a menu later must not replay it)
 
     def __init__(self, base, allocation, read=C.string_at, memmove=C.memmove):
@@ -143,7 +134,7 @@ class NativeActions:
         self.allocation = int(allocation); self.data = self.allocation+DATA_OFFSET
         self.code = cave_code(self.allocation, self.base, self.data)
         if len(self.code) > DATA_OFFSET:raise ValueError('native actions cave overflow')
-        self.site = self.base+WRAPPER; self.patch = site_patch(self.site, self.allocation)
+        self.site = self.base+CORE; self.patch = site_patch(self.site, self.allocation)
         self.installed = False; self.held = set(); self.edges = {}; self.ever = set()
         self._write(0, bytes(DATA_SIZE))
         for action in range(COUNT):self._write(TABLE+action*ENTRY+0x14, struct.pack('<II', NEVER, NEVER))
@@ -157,15 +148,15 @@ class NativeActions:
     def install(self, write_code, pm, pid):
         if self.installed:return True
         if not verify(self.read, self.base):raise RuntimeError('Native actions code changed before installation')
-        write_code(pm, pid, self.site, WRAPPER_BYTES[:SITE_SIZE], self.patch)
+        write_code(pm, pid, self.site, ENTRY_BYTES, self.patch)
         self.installed = True
         return True
 
     def restore(self, write_code, pm, pid):
         self.disable()
         current = self.read(self.site, SITE_SIZE)
-        if current == self.patch:write_code(pm, pid, self.site, self.patch, WRAPPER_BYTES[:SITE_SIZE])
-        elif current != WRAPPER_BYTES[:SITE_SIZE]:raise RuntimeError('foreign bytes at the digital action wrapper')
+        if current == self.patch:write_code(pm, pid, self.site, self.patch, ENTRY_BYTES)
+        elif current != ENTRY_BYTES:raise RuntimeError('foreign bytes at the digital action core')
         self.installed = False
 
     def enable(self):self._write(ENABLED, struct.pack('<I', 1))

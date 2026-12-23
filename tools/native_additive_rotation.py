@@ -49,10 +49,10 @@ import math
 import struct
 
 
-BUILD = (187408, 27085133)
-SITE_RVA = 0x179ED9F
-GLOBAL_RVA = 0x4C0A780
-ORIGINAL = bytes.fromhex('f3 44 0f 10 0d d8 b9 46 03 48 8d 9e d0 6c 00 00')
+BUILD = (187408, None)
+SITE_RVA = 0x1796AEF
+GLOBAL_RVA = 0x4C03790
+ORIGINAL = bytes.fromhex('f3 44 0f 10 0d 98 cc 46 03 48 8d 9e d0 6c 00 00')
 SCHEMA = 1
 QUALIFIED = 1
 MAX_LEASE_MS = 50
@@ -170,7 +170,7 @@ def code_bytes(cave, base, control, qualification, tick, hard_deadline,
     c.emit(bytes.fromhex('48 89 84 24 88 00 00 00'))
     # Exact schema/enable, reserved fields and positive native qualification.
     reject('83 bc 24 a8 00 00 00 01')
-    reject('83 bc 24 ac 00 00 00 01')
+    reject(f'83 bc 24 ac 00 00 00 {SCHEMA:02x}')
     reject('83 bc 24 c4 00 00 00 00')
     reject('48 83 bc 24 f8 00 00 00 00')
     check(b'\x83\x3d', qualification+8, b'\x01')

@@ -11,17 +11,17 @@ import threading
 
 # name: (direct data RVA, stock value, unscaled value)
 FIELDS = {
-    'SpaceSpeedReadoutMultiplier': (0x5348358, 2., 1.),
-    'SpeedReadoutMultiplier': (0x5348384, 1., 1.),
-    'CombatSpeedReadoutMultiplier': (0x5347DD8, 1.5, 1.),
-    'HUDBoostUpgradeMultiplier': (0x530D174, 10., 0.),
+    'SpaceSpeedReadoutMultiplier': (0x5340058, 2., 1.),
+    'SpeedReadoutMultiplier': (0x5340084, 1., 1.),
+    'CombatSpeedReadoutMultiplier': (0x533FAD8, 1.5, 1.),
+    'HUDBoostUpgradeMultiplier': (0x5304E74, 10., 0.),
 }
 PINS = {
-    0x9EF5D2: bytes.fromhex('f30f10357e8d9504'),
-    0x9EF5DA: bytes.fromhex('f30f5c35a28d9504'),
-    0x9EF5F2: bytes.fromhex('f30f58358a8d9504'),
-    0x9EF615: bytes.fromhex('f30f5935bb879504'),
-    0x9EF69C: bytes.fromhex('f30f5905d0da9104'),
+    0x9E7E22: bytes.fromhex('f30f10352e829504'),
+    0x9E7E2A: bytes.fromhex('f30f5c3552829504'),
+    0x9E7E42: bytes.fromhex('f30f58353a829504'),
+    0x9E7E65: bytes.fromhex('f30f59356b7c9504'),
+    0x9E7EEC: bytes.fromhex('f30f590580cf9104'),
 }
 
 

@@ -1,20 +1,17 @@
-"""Exocraft controls: HOTAS / wheel axes and buttons answered as the game's own analog actions, build 183877 / Steam 26295378.
-
-Research: research/re-log/2026-10-28_claude_exocraft-input-183791.md. Every analog query reaches the input manager's slot
-+0x28, the wrapper 0x2CA5580 (`float Analog(manager, action, port)`: RCX, EDX, R8D, result XMM0): gameplay through the
-controller's scalar getter 0x1445790 (which first returns 0 unless the frontend state app+0x89BEA8 is 0 or 2), and some
-vehicle code by calling the slot directly (0x182E3B8: VehicleThrust, port -1). The wrapper refreshes the action from Steam
-and tail-jumps the core 0x2C97460, which resolves the port (-1 = manager+0x18) and reads this frame's record.
+"""GOG 187408 analog actions. Manager slot 0x28 points directly at the core.
+GOG omits the Steam Input refresh wrapper. The first two stores are relocatable and
+the trampoline resumes at CORE+10. The active port is still manager+0x18, and
+the port array starts at manager+0x5F0 with stride 0x470.
 
 The exocraft (cGcVehicleComponent) builds its steering and throttle from VehicleSteer 0x8D, VehicleThrust 0x8E and
 VehicleBrake 0x8F plus the keyboard's Vehicle_* and Player_* actions, all through this slot; Vehicle_Dive 0x37 is read
 here too. With keyboard driving those three are natively 0 in every action set (live 2026-10-28), so the keys keep
 working beside an answer here.
 
-One cave at the wrapper's entry (its first 10 bytes become a jmp), the same shape as tools/native_actions.py on slot
+One cave at the core's entry (its first 10 bytes become a jmp), the same shape as tools/native_actions.py on slot
 +0x20. It calls the original first, so the native read and its records run once, then answers from a per-action table
 the runtime writes, only when the cave is enabled, the query is for the manager's active port and the port's current
-action set (the first entry of the list at block+0x68, block = manager+0x5B0+port*0x470, with no forced set at
+action set (the first entry of the list at block+0x68, block = manager+0x5F0+port*0x470, with no forced set at
 block+0x80) is the entry's set. The exocraft's set is VehicleMode 16; the ship and on foot read other sets, so an answer
 never reaches flight (0x180DF70 is shared by the ship and vehicle updates and reads VehicleThrust).
 
@@ -26,20 +23,18 @@ import struct
 
 from native_roll_patch import Code
 
-APP_GLOBAL = 0x6F76958
-WRAPPER = 0x2CB1E30                # manager slot +0x28: refresh, then jmp CORE
-WRAPPER_BYTES = bytes.fromhex('48895c24084889742410574883ec20418bd88bfa488bf1e894200000448bc38bd7488bce488b5c2430488b7424'
-                              '384883c4205fe9a81effff')
-CORE, SET_HEAD, SET_FORCE, GETTER = 0x2CA3D10, 0x2CA3C10, 0x2CA9D00, 0x144F430
-SITE_SIZE = 10                     # mov [rsp+8], rbx; mov [rsp+0x10], rsi
-CONTINUE = WRAPPER+SITE_SIZE
-MANAGER = 0x95B0A8
-DEFAULT_PORT, PORT_STRIDE, PORT_BLOCK, PORT_MAX = 0x18, 0x470, 0x5B0, 5
+APP_GLOBAL = 0x6F897A8
+ENTRY_BYTES = bytes.fromhex('48895c24084889742410')
+CORE, SET_HEAD, SET_FORCE, GETTER = 0x2C99AD0, 0x2C999D0, 0x2C9FB80, 0x14471A0
+SITE_SIZE = len(ENTRY_BYTES)                     # mov [rsp+8], rbx; mov [rsp+0x10], rsi
+CONTINUE = CORE+SITE_SIZE
+MANAGER = 0x95B088
+DEFAULT_PORT, PORT_STRIDE, PORT_BLOCK, PORT_MAX = 0x18, 0x470, 0x5F0, 5
 SET_FORCED, SET_COUNT, SET_LIST = 0x80, 0x64, 0x68  # in the port block (0x2C97360, 0x2C9D450)
 # The core, the set reader and setter the cave's port and set reads come from (pinned, not called). Not the scalar getter:
 # the release mod hooks it for ship pitch/yaw (AbsoluteHOTASScalar), so its first bytes are a jump live (0.2.3-dev.7).
-PIN_RANGES = ((WRAPPER, len(WRAPPER_BYTES)), (CORE, 0xD1), (SET_HEAD, 0x2A), (SET_FORCE, 0x66))
-PIN_SHA256 = '7ee7f63933c86d6cfd7c5307ad342217be8a095c8bca08ac4981ca597dea05f9'  # sha256 over PIN_RANGES of the exe (187408)
+PIN_RANGES = ((CORE, 0xD1), (SET_HEAD, 0x2A), (SET_FORCE, 0x66))
+PIN_SHA256 = 'e3547679bf4b282d617d2a98be60ba032668a182e52627453f4aade22f8e15a8'  # sha256 over PIN_RANGES of the exe (187408)
 
 VEHICLE_MODE = 16                  # cGcActionSetType.VehicleMode
 STEER, THRUST, BRAKE = 0x8D, 0x8E, 0x8F
@@ -57,10 +52,10 @@ JNE, JA, JAE, JLE, JE = b'\x0f\x85', b'\x0f\x87', b'\x0f\x83', b'\x0f\x8e', b'\x
 
 
 def verify(read, base):
-    """True only when every pinned range matches build 183791 and the site holds its original bytes."""
+    """True only when every pinned range matches GOG 187408 and the site holds its original bytes."""
     h = hashlib.sha256()
     for rva, size in PIN_RANGES: h.update(read(base+rva, size))
-    return h.hexdigest() == PIN_SHA256 and read(base+WRAPPER, SITE_SIZE) == WRAPPER_BYTES[:SITE_SIZE]
+    return h.hexdigest() == PIN_SHA256 and read(base+CORE, SITE_SIZE) == ENTRY_BYTES
 
 
 def cave_code(cave, base, data):
@@ -91,8 +86,8 @@ def cave_code(cave, base, data):
     c.relative(b'\x48\xff\x05', d(HITS))
     c.label('done')
     c.emit(bytes.fromhex('48 83 c4 28 41 5c 5f 5e 5b c3'))
-    c.label('original')                                      # the replaced 10 bytes, then the rest of the wrapper
-    c.emit(WRAPPER_BYTES[:SITE_SIZE]); c.relative(b'\xe9', base+CONTINUE)
+    c.label('original')                                      # the replaced 10 bytes, then the rest of the core
+    c.emit(ENTRY_BYTES); c.relative(b'\xe9', base+CONTINUE)
     return c.finish()
 
 
@@ -121,7 +116,7 @@ def current_set(read, base):
 
 class NativeAnalogActions:
     """Owns the cave and table for the life of the process. publish() is the only writer of the table;
-    install()/restore() take the runtime's all-thread code writer (the wrapper runs on several game threads)."""
+    install()/restore() take the runtime's all-thread code writer (the core runs on several game threads)."""
 
     def __init__(self, base, allocation, read=C.string_at, memmove=C.memmove):
         self.base = int(base); self.read = read; self.memmove = memmove
@@ -129,7 +124,7 @@ class NativeAnalogActions:
         self.allocation = int(allocation); self.data = self.allocation+DATA_OFFSET
         self.code = cave_code(self.allocation, self.base, self.data)
         if len(self.code) > DATA_OFFSET:raise ValueError('exocraft controls cave overflow')
-        self.site = self.base+WRAPPER; self.patch = site_patch(self.site, self.allocation)
+        self.site = self.base+CORE; self.patch = site_patch(self.site, self.allocation)
         self.installed = False; self.answers = {}; self.sets = {}
         self._write(0, bytes(DATA_SIZE))
         self.memmove(self.allocation, self.code, len(self.code))
@@ -140,15 +135,15 @@ class NativeAnalogActions:
     def install(self, write_code, pm, pid):
         if self.installed:return True
         if not verify(self.read, self.base):raise RuntimeError('Exocraft controls code changed before installation')
-        write_code(pm, pid, self.site, WRAPPER_BYTES[:SITE_SIZE], self.patch)
+        write_code(pm, pid, self.site, ENTRY_BYTES, self.patch)
         self.installed = True
         return True
 
     def restore(self, write_code, pm, pid):
         self.disable()
         current = self.read(self.site, SITE_SIZE)
-        if current == self.patch:write_code(pm, pid, self.site, self.patch, WRAPPER_BYTES[:SITE_SIZE])
-        elif current != WRAPPER_BYTES[:SITE_SIZE]:raise RuntimeError('foreign bytes at the analog action wrapper')
+        if current == self.patch:write_code(pm, pid, self.site, self.patch, ENTRY_BYTES)
+        elif current != ENTRY_BYTES:raise RuntimeError('foreign bytes at the analog action core')
         self.installed = False
 
     def enable(self):self._write(ENABLED, struct.pack('<I', 1))

@@ -2,74 +2,75 @@
   "build": {
     "exe": "Binaries\\NMS.exe",
     "file_version": "187408",
-    "sha256": "6b656b4f213c0f310e5a5b89f684829913f21812b67cae8aa846c480d0f12521",
-    "steam_buildid": "27085133",
+    "sha256": "e760e04112b3292aeba05d7ff5bcea2e7c2b2941956c30b748decc51ace83cd2",
+    "steam_buildid": null,
+    "gog_buildid": "60265751958738515",
     "address_kind": "RVA relative to NMS.exe; instruction operands printed with an RVA origin"
   },
   "sites": {
     "latch": {
-      "rva": 24736574,
+      "rva": 24703118,
       "size": 5,
       "original": "440f294d50",
       "signature": "440f294d50488b88e00200004885c975260f29add0060000",
       "instructions": [
-        "0x179733e: movaps xmmword ptr [rbp + 0x50], xmm9"
+        "0x178f08e: movaps xmmword ptr [rbp + 0x50], xmm9"
       ],
       "context": [
         "(183791: see research/re-log/2026-10-28_claude_nms-183791-remap.md)",
-        "0x179733e: movaps xmmword ptr [rbp + 0x50], xmm9"
+        "0x178f08e: movaps xmmword ptr [rbp + 0x50], xmm9"
       ]
     },
     "gravity": {
-      "rva": 24759905,
+      "rva": 24726449,
       "size": 7,
       "original": "0f298550220000",
-      "signature": "0f298550220000f30f10052c02b703440f58c9f30f100d18",
+      "signature": "0f298550220000f30f1005dc01b703440f58c9f30f100d18",
       "instructions": [
-        "0x179ce61: movaps xmmword ptr [rbp + 0x2250], xmm0"
+        "0x1794bb1: movaps xmmword ptr [rbp + 0x2250], xmm0"
       ],
       "context": [
         "(183791: see research/re-log/2026-10-28_claude_nms-183791-remap.md)",
-        "0x179ce61: movaps xmmword ptr [rbp + 0x2250], xmm0"
+        "0x1794bb1: movaps xmmword ptr [rbp + 0x2250], xmm0"
       ]
     },
     "height": {
-      "rva": 24760504,
+      "rva": 24727048,
       "size": 7,
       "original": "0f588520050000",
       "signature": "0f588520050000480f45f80f2945504839beb07000007435",
       "instructions": [
-        "0x179d0b8: addps xmm0, xmmword ptr [rbp + 0x520]"
+        "0x1794e08: addps xmm0, xmmword ptr [rbp + 0x520]"
       ],
       "context": [
         "(183791: see research/re-log/2026-10-28_claude_nms-183791-remap.md)",
-        "0x179d0b8: addps xmm0, xmmword ptr [rbp + 0x520]"
+        "0x1794e08: addps xmm0, xmmword ptr [rbp + 0x520]"
       ]
     },
     "final": {
-      "rva": 24775887,
+      "rva": 24742431,
       "size": 9,
       "original": "f3410f108560020000",
       "signature": "f3410f108560020000488d9530150000f30f109650660000",
       "instructions": [
-        "0x17a0ccf: movss xmm0, dword ptr [r13 + 0x260]"
+        "0x1798a1f: movss xmm0, dword ptr [r13 + 0x260]"
       ],
       "context": [
         "(183791: see research/re-log/2026-10-28_claude_nms-183791-remap.md)",
-        "0x17a0ccf: movss xmm0, dword ptr [r13 + 0x260]"
+        "0x1798a1f: movss xmm0, dword ptr [r13 + 0x260]"
       ]
     },
     "after_integrator": {
-      "rva": 24775947,
+      "rva": 24742491,
       "size": 7,
-      "original": "488b0d465c7d05",
-      "signature": "488b0d465c7d05ba070000004881c138bf9500e8cd9eb2fe",
+      "original": "488b0d460d7f05",
+      "signature": "488b0d460d7f05ba070000004881c118bf9500e84dedb2fe",
       "instructions": [
-        "0x17a0d0b: mov rcx, qword ptr [rip + 0x57ccfb6]"
+        "0x1798a5b: mov rcx, qword ptr [rip + 0x57ccfb6]"
       ],
       "context": [
         "(183791: see research/re-log/2026-10-28_claude_nms-183791-remap.md)",
-        "0x17a0d0b: mov rcx, qword ptr [rip + 0x57ccfb6]"
+        "0x1798a5b: mov rcx, qword ptr [rip + 0x57ccfb6]"
       ]
     }
   },

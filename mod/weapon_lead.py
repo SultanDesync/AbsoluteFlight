@@ -13,24 +13,24 @@ import threading
 import time
 from pilot_boundary import local_player_ship
 
-APP_GLOBAL = 0x6F76958
-INHERITANCE = 0x53481B8
+APP_GLOBAL = 0x6F897A8
+INHERITANCE = 0x533FEB8
 OWNERS = {'pip': 0x733230, 'aim_assist': 0x730010}  # app+: frame owner objects
 # These sites are below the hooked entries and remain verifiable on hot reload.
 PINS = {
-    0x15C3A72: bytes.fromhex('410f5c370f58c8'),
-    0x99D1FC: bytes.fromhex('e87f65c200'),
-    0x1423A5B: bytes.fromhex('e820fd1900'),
-    0x1423AB2: bytes.fromhex('e8c9fc1900'),
-    0x15AFBB6: bytes.fromhex('f30f1005fa85d903'),
+    0x15BB792: bytes.fromhex('410f5c370f58c8'),
+    0x995ABC: bytes.fromhex('e8df59c200'),
+    0x141B7CB: bytes.fromhex('e8d0fc1900'),
+    0x141B822: bytes.fromhex('e879fc1900'),
+    0x15A78D6: bytes.fromhex('f30f1005da85d903'),
 }
 # Independent qualification: a sampling mismatch must not disable the T72 fix.
 TARGET_PINS = {
-    0x15C37A1: bytes.fromhex('488b89680400004d8bf0488bf24885c90f84fa02000080bf180b0000000f84ed020000e847a6770184c00f84e0020000'),
-    0x29A980: bytes.fromhex('4c8b4608488d4e40488d54242048899c2480000000e82684ac02'),
-    0x2D62DC6: bytes.fromhex('4983b8380a000001488bda75170f1001488bc20f29020f1049100f294a10'),
-    0x2D3D843: bytes.fromhex('488b9e280300004883bb380a00000175090f1041600f1102eb46'),
-    0x2D3DE10: bytes.fromhex('488b91900200004885d27420488b81280300004885c074144883b88003000000740a0fb64201c0e8052401c332c0c3'),
+    0x15BB4C1: bytes.fromhex('488b89680400004d8bf0488bf24885c90f84fa02000080bf180b0000000f84ed020000e8c750770184c00f84e0020000'),
+    0x297550: bytes.fromhex('4c8b4608488d4e40488d54242048899c2480000000e806e0ab02'),
+    0x2D55576: bytes.fromhex('4983b8380a000001488bda75170f1001488bc20f29020f1049100f294a10'),
+    0x2D2FFE3: bytes.fromhex('488b9e280300004883bb380a00000175090f1041600f1102eb46'),
+    0x2D305B0: bytes.fromhex('488b91900200004885d27420488b81280300004885c074144883b88003000000740a0fb64201c0e8052401c332c0c3'),
 }
 TARGET_MAX_AGE_MS = 150
 

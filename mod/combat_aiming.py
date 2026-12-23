@@ -18,12 +18,12 @@ from weapon_lead import APP_GLOBAL, OWNERS
 
 
 MAX_AGE_MS = 50
-SOLVER_CALLER = 0x15C3A86
+SOLVER_CALLER = 0x15BB7A6
 # Internal sites remain verifiable after the observed function entries detour.
 PINS = {
-    0x15C3A79: bytes.fromhex('0f2975ff0f294defe84a000000'),
-    0x15C3A86: bytes.fromhex('0fc6c000488bc60f59c60f58c7'),
-    0x14253B4: bytes.fromhex('0f580b0f110b440f28442470488bc3'),
+    0x15BB799: bytes.fromhex('0f2975ff0f294defe84a000000'),
+    0x15BB7A6: bytes.fromhex('0fc6c000488bc60f59c60f58c7'),
+    0x141D124: bytes.fromhex('0f580b0f110b440f28442470488bc3'),
 }
 
 

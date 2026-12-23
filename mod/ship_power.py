@@ -1,6 +1,6 @@
 """T121: pick the ship's power mode from a button (user 2026-11-13: "a cycle back/forward switch or direct to each setting").
 
-Build 187408 / Steam 27085133 (re-verified from 186923): the game's Cycle Power handler
+Build 187408 / GOG (re-verified from 186923): the game's Cycle Power handler
 (0x1793E09..0x1793F48, in cGcSpaceshipComponent::UpdateControlled) does three things on a press of action 0x2C:
 - ship+0x675C = (value + 1) % 4. Names from its own table: 0 BALANCED, 1 GUNS, 2 ENGINE, 3 SHIELD.
 - ship+0x6760 = the game time float at module+0x7244DA4; the HUD shows the power indicator while
@@ -15,29 +15,29 @@ import struct
 
 POWER_OFFSET = 0x675C  # ship: power selection (dword)
 POWER_TIME_OFFSET = 0x6760  # ship: game time of the last change (float)
-GAME_TIME = 0x7249F94  # module: the game time the handler stamps (float)
+GAME_TIME = 0x725CDE4  # module: the game time the handler stamps (float)
 MODES = ('balanced', 'weapons', 'engines', 'shields')
 # Button action -> what it asks for: a step round the game's own order, or one mode.
 ACTIONS = {'mod.power-next': 'next', 'mod.power-previous': 'previous',
            **{'mod.power-'+name: index for index, name in enumerate(MODES)}}
 
-APP_GLOBAL = 0x6F76958  # cGcApplication::Data
+APP_GLOBAL = 0x6F897A8  # cGcApplication::Data
 NOTICE_QUEUE_OFFSET = 0x86E480  # app: HUD text notice receiver
 APP_ICONS_OFFSET = 0x60  # app: HUD icon resource handle array
 ICON_BASE_INDEX = 0x105A  # icon table: base slot index for power icons
-NAME_TABLE = 0x4BD1A20  # .rdata: 4 x 32-byte UI_POWER_SETTING_* entries
+NAME_TABLE = 0x4BCAA10  # .rdata: 4 x 32-byte UI_POWER_SETTING_* entries
 NAME_STRIDE = 0x20
-CHANGED_KEY = 0x4BCFBA0  # .rdata: UI_POWER_SETTING_CHANGED
-CHANGED_ALT_KEY = 0x4BCFB58  # .rdata: UI_POWER_SETTING_CHANGED_ALT
-ICON_IDS_RVA = 0x4B5DAD0  # .rdata: 4 x int32 icon indices (162, 120, 152, 142)
-NOTICE_COLOUR_RVA = 0x63C1910  # .data: 4 x float notice colour
-NOTICE_DURATION_RVA = 0x4C00A3C  # .rdata: float 1.5s notice duration
+CHANGED_KEY = 0x4BC8D88  # .rdata: UI_POWER_SETTING_CHANGED
+CHANGED_ALT_KEY = 0x4BC8DA8  # .rdata: UI_POWER_SETTING_CHANGED_ALT
+ICON_IDS_RVA = 0x4B56D70  # .rdata: 4 x int32 icon indices (162, 120, 152, 142)
+NOTICE_COLOUR_RVA = 0x63B95D0  # .data: 4 x float notice colour
+NOTICE_DURATION_RVA = 0x4BF9A5C  # .rdata: float 1.5s notice duration
 NOTICE_TAG = 0x41EB3474  # cycle power notice arg5 tag
 
-LOC_TABLE_GET_RVA = 0x1CEA00
-LOC_LOOKUP_ID_RVA = 0x2C4D3D0
-LOC_LOOKUP_OPT_RVA = 0x2C4D5A0
-NOTICE_FN_RVA = 0x9DA730
+LOC_TABLE_GET_RVA = 0x1CEB50
+LOC_LOOKUP_ID_RVA = 0x2C44DA0
+LOC_LOOKUP_OPT_RVA = 0x2C44F70
+NOTICE_FN_RVA = 0x9D2F80
 
 EXPECTED_NAMES = (
     b'UI_POWER_SETTING_BALANCED'.ljust(NAME_STRIDE, b'\0')
@@ -49,15 +49,15 @@ EXPECTED_ICON_IDS = struct.pack('<4i', 162, 120, 152, 142)
 EXPECTED_DURATION = 1.5
 
 PINS = {  # rva -> bytes at that rva (exe on disk, build 187408)
-    0x17979D9: ('8b865c67000033dbffc083f8040f4cd8899e5c670000f30f10059d25ab05f30f118660670000c685c02c000000'
-                'c6858815000000e8ee6fa3fe488d0d07a043034863fb488bd748c1e2054803d1488bc8e8a2594b01'),
-    0x1797A56: 'e8a56fa3fe488d0d3e81430385db488d15ed804303480f44d14533c0488bc8e8265b4b01',
-    0x1797AAA: ('488b15a7ee7d054c8d3d488586fe496384bfd0dab5044c8d0d499ec204c6442450000f28d6c644244800c644244000'
+    0x178F729: ('8b865c67000033dbffc083f8040f4cd8899e5c670000f30f10059dd6ac05f30f118660670000c685c02c000000'
+                'c6858815000000e8eef3a3fe488d0da7b243034863fb488bd748c1e2054803d1488bc8e822564b01'),
+    0x178F7A6: 'e8a5f3a3fe488d0dd695430385db488d15ed954303480f44d14533c0488bc8e8a6574b01',
+    0x178F7FA: ('488b15a79f7f054c8d3df80787fe496384bf706db5044c8d0db99dc204c6442450000f28d6c644244800c644244000'
                 'f3440f11642438488d0c40488b4260488d895a100000c6442430004c8d04c8488d8a80e486004c89442428488d95c02c'
-                '0000c74424207434eb41e8182c24ff'),
+                '0000c74424207434eb41e8183724ff'),
     NOTICE_FN_RVA: '488bc448895808488970104889781855488da8c8fdffff4881ec30030000448b81a4020000498bf10f2970e80f28f248',
-    LOC_TABLE_GET_RVA: '4883ec2865488b042558000000b9481d0000488b008b040139053a72d3060f8fe6000000488d05c5e9d2064883c428c3',
-    LOC_LOOKUP_ID_RVA: '4889742410574883ec20488b05c7b69800488bfa488bf1483942187538488b05acb6980048394210752b488b0597b698',
+    LOC_TABLE_GET_RVA: '4883ec2865488b042558000000b9481d0000488b008b040139059216d4060f8fe6000000488d059516d4064883c428c3',
+    LOC_LOOKUP_ID_RVA: '4889742410574883ec20488b05271e9900488bfa488bf1483942187538488b050c1e990048394210752b488b05f71d99',
     LOC_LOOKUP_OPT_RVA: '48896c24104889742418574883ec400f57c0498be8488bf2488bf90f114424200f114424304885d27446440fb60a4533',
 }
 

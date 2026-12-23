@@ -9,25 +9,25 @@ import math
 import struct
 import threading
 
-APP_GLOBAL = 0x6F76958
+APP_GLOBAL = 0x6F897A8
 HUD = 0x733230
 WIDGET = 0xFE7E0
 PIP_XY = 0xFEC00
 PIP_VISIBLE = 0xFEC15
-CAMERA = 0x92CE40
-PROJECT = 0x6A5D50
-EXTENT = 0x2E013D0
-EXTENT_OBJECT = 0x930E00
+CAMERA = 0x92CE20
+PROJECT = 0x69F150
+EXTENT = 0x2DF4100
+EXTENT_OBJECT = 0x930DE0
 MAX_AGE_MS = 50
 # Below hooked entries; valid with normal startup hooks and after hot reload.
 PINS = {
-    0x9AD300: bytes.fromhex('e89bd84902'),
-    0x2E4ABC0: bytes.fromhex('8d80000000e8d6a8a3fe488945604885c0750a483945680f'),
-    0x6A5D90: bytes.fromhex('0f1040200f294424600f1048300f294c24700f104040488b'),
-    0x6A5E86: bytes.fromhex('e8755a7502'),
-    0x99D285: bytes.fromhex('e846414602'),
-    0x2E013DA: bytes.fromhex('488bda488bf9e84ba73cfd837810050f8421010000'),
-    0x2DE130: bytes.fromhex('488b41384805000e9300c3'),
+    0x9A5BB5: bytes.fromhex('e8667f4902'),
+    0x2E3DB40: bytes.fromhex('8d80000000e886f4a3fe488945604885c0750a483945680f'),
+    0x69F190: bytes.fromhex('0f1040200f294424600f1048300f294c24700f104040488b'),
+    0x69F286: bytes.fromhex('e8a5f37402'),
+    0x995B45: bytes.fromhex('e8b6e54502'),
+    0x2DF410A: bytes.fromhex('488bda488bf9e86b7b3dfd837810050f8421010000'),
+    0x2DA9B0: bytes.fromhex('488b41384805e00d9300c3'),
 }
 
 

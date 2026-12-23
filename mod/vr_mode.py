@@ -23,7 +23,7 @@ virtual controls"). The 'fire' site jumps over that test, so the action alone de
 conditions holds in VR with the hands off the controls is not known; hands() reads the three fields for the log.
 
 May fire (candidate; the reason fire still failed in 0.2.7-dev.6). Every firing decision in the weapon update calls
-0x17F04C0. In VR, when the input pad of port 0 is the hand controllers (`*[input+0x5F8] == 4`, tested inline
+0x17F04C0. In VR, when the input pad of port 0 is the hand controllers (`*[input+0x638] == 4`, tested inline
 here, not through 0x50F340) and the byte app+0x30E991 is set, it returns false unless the hand gesture query
 `0x14B3BD0(hands, 3)` is true or ship+0x7740 is set: the weapon fires only with a hand on the in-world stick.
 The 'mayfire' site turns its `jne` on "not VR" (0x17F04EA) into `jmp`, so the function goes straight to its
@@ -67,48 +67,48 @@ import ctypes as C
 import re
 import struct
 
-MODE_GLOBAL = 0x6EFA860  # display device mode (dword): field +0x10 of the static device object at module+0x6EF0150
+MODE_GLOBAL = 0x6F0D670  # display device mode (dword): field +0x10 of the static device object at module+0x6F0D660
 VR_MODE = 5              # the value the game itself tests for
-APP_GLOBAL = 0x6F76958
+APP_GLOBAL = 0x6F897A8
 HANDS = 0x72CE90         # application: the VR hand-control object (the ship code passes app+0x4CD580+0x25F870)
 HAND_STATES, HANDS_MODE = 0x5580, 0x59EC  # hands: two per-hand states (dwords); the field the fire test compares with 3
-# Exact code of this build. 0x2CB225C: the game's VR test. The blocks: the tests around each site.
-PINS = {0x2CB225C: '833dfd85240405',
-        0x17996BD: ('488d0d5cd27d05e8374ab4fe488bc8e86f92d7fe84c0', '0f84be000000',
-                    '488d0d40d27d05e8db49b4fe488d88b86d3000e86f24d2ff84c00f849e000000'),
-        0x1799A81: ('488d0d98ce7d05e87346b4fe488bc8e8ab8ed7fe84c0', '745a',
-                    '488d0d80ce7d05e81b46b4fe488d88b86d3000e8af20d2ff84c0743e'),
-        0x17F1DC2: ('488b1d8f4b78058885e00a000083bb7c28730003', '7d16',
+# Exact code of this build. 0x1CBCA2: platform getter (GOG). The blocks: the tests around each site.
+PINS = {0x1CBCA2: '488d05b719d406',
+        0x179140D: ('488d0d5c837f05e86795b4fe488bc8e87fb8d7fe84c0', '0f84be000000',
+                    '488d0d40837f05e80b95b4fe488d88b86d3000e88f24d2ff84c00f849e000000'),
+        0x17917D1: ('488d0d987f7f05e8a391b4fe488bc8e8bbb4d7fe84c0', '745a',
+                    '488d0d807f7f05e84b91b4fe488d88b86d3000e8cf20d2ff84c0743e'),
+        0x17E9B12: ('488b1d8ffc79058885e00a000083bb7c28730003', '7d16',
                     '4183bc24805500000275194183bc248455000002750e4088bde80a00004088bde00a0000'),
-        0x17F7150: ('40534883ec20488b0dfbf777054881c190ce7200e887edcbff488bd84885c07475e8ba499dfe83781005', '7548',
-                    '488b15d5f77705488b8aa8b09500488b81f80500004885c07435833804753080baf2e93000007427488d8a90ce72004533c0ba03000000'
-                    'e88821ccff84c075083883407700007422488b158df777058b828cb7720083f801741083c0fe83f8017608b0014883c4205bc332c04883c4205bc3'),
-        0x512940: ('488b81f80500004885c074098b0083f804', '0f94c0', 'c383f8040f94c0c3'),
-        0x155E721: ('498b80a8b09500488b88f80500004885c974098339', '04', '0f8437040000'),
-        0x1559D6E: ('e8bd1dc7fe837810057523488b05d8cba105488b88a8b09500488b81f80500004885c074098338', '04', '0f8470020000'),
-        0x155E533: ('488b051e84a105488b88a8b09500488b81f80500004885c074058338', '04', '7423'),
-        0x1572542: ('488b050f44a005488b88a8b09500488b81f80500004885c0742f8338', '04', '752a'),
-        0x15726B2: ('488b059f42a005488bd9488b88a8b09500488b91f80500004885d20f8465150000833a', '04', '0f855c150000'),
-        0x17B7D60: ('488b81c0600000488bd14885c07453488b084885c9744b4c8b05daeb7b05498b80a8b095004c8b88f80500004d85c97422418339'
+        0x17EEEA0: ('40534883ec20488b0dfba879054881c190ce7200e8a7edcbff488bd84885c07475e8bacd9dfe83781005', '7548',
+                    '488b15d5a87905488b8a88b09500488b81380600004885c07435833804753080baf2e93000007427488d8a90ce72004533c0ba03000000'
+                    'e8a821ccff84c075083883407700007422488b158da879058b828cb7720083f801741083c0fe83f8017608b0014883c4205bc332c04883c4205bc3'),
+        0x50CCA0: ('488b81380600004885c074098b0083f804', '0f94c0', 'c383f8040f94c0c3'),
+        0x1556451: ('498b8088b09500488b88380600004885c974098339', '04', '0f8437040000'),
+        0x1551A9E: ('e8dda1c7fe837810057523488b05f87ca305488b8888b09500488b81380600004885c074098338', '04', '0f8470020000'),
+        0x1556263: ('488b053e35a305488b8888b09500488b81380600004885c074058338', '04', '7423'),
+        0x156A272: ('488b052ff5a105488b8888b09500488b81380600004885c0742f8338', '04', '752a'),
+        0x156A3E2: ('488b05bff3a105488bd9488b8888b09500488b91380600004885d20f8465150000833a', '04', '0f855c150000'),
+        0x17AFAB0: ('488b81c0600000488bd14885c07453488b084885c9744b4c8b05da9c7d05498b8088b095004c8b88380600004d85c97422418339'
                     '04', '751c', '4180b8f2e93000007412f30f108aa47600000f57c00f2fc80f97c0c3488b014533c0ba1b00000048ff600832c0c3'),
-        0x912DD0: ('83bfecc69200ff4c897c2470', '0f845c010000', ''),
-        0x9530CD: ('488b88a8b09500488b81f80500004885c00f84890600008338', '04', '0f8580060000'),
-        0x93469F: ('4438bb841900000f8487000000e87f7489ff83781005757c488b0d9a226406488b93c01d00004881c1e0f78d00e8af300100488b8bd0210000e813908aff488b0d74226406488b93c01d00004881c1e0f78d00e849410100488b0d5a226406ba070000004881c1e0f78d00e8d12f0100488b8bd8210000',
-                   'e8d58f8aff', '488b0d36226406ba070000004881c1e0f78d00e89d400100')}
+        0x90B840: ('83bfccc69200ff4c897c2470', '0f845c010000', ''),
+        0x94BA4D: ('488b8888b09500488b81380600004885c00f84890600008338', '04', '0f8580060000'),
+        0x92D0AF: ('4438bb841900000f8487000000e8bfeb89ff83781005757c488b0ddac66506488b93c01d00004881c1c0f78d00e81f300100488b8bd0210000e843078bff488b0db4c66506488b93c01d00004881c1c0f78d00e8b9400100488b0d9ac66506ba070000004881c1c0f78d00e8412f0100488b8bd8210000',
+                   'e805078bff', '488b0d76c66506ba070000004881c1c0f78d00e80d400100')}
 # name: (rva, original bytes, replacement). steering: je -> nop; jmp, same rel32. throttle: jz short -> jmp short,
 # same rel8. fire: jge short (to the discard) -> jmp short past the hand test and the discard (0x17EB16C).
 # hands: sete al -> xor al, al; nop: the test answers false.
 # mayfire: jne short (not VR) -> jmp short, same target: the hand-on-stick rule is never reached.
-SITES = {'steering': (0x17996D3, '0f84', '90e9'), 'throttle': (0x1799A97, '74', 'eb'), 'fire': (0x17F1DD6, '7d16', 'eb24'),
-         'mayfire': (0x17F717A, '75', 'eb'),
+SITES = {'steering': (0x1791423, '0f84', '90e9'), 'throttle': (0x17917E7, '74', 'eb'), 'fire': (0x17E9B26, '7d16', 'eb24'),
+         'mayfire': (0x17EEECA, '75', 'eb'),
          # quick-*: the immediate of an inline `cmp dword [pad], 4`: 4 -> 0x7F, the pad is never "VR hands" there.
-         'quick-nav': (0x155E736, '04', '7f'), 'quick-branch': (0x1559D95, '04', '7f'), 'quick-timer': (0x155E54F, '04', '7f'),
+         'quick-nav': (0x1556466, '04', '7f'), 'quick-branch': (0x1551AC5, '04', '7f'), 'quick-timer': (0x155627F, '04', '7f'),
          # dev.11, 2026-11-14: the open press was answered and the flat radial still never drew (the user: "in VR the quick
          # menu is attached to the left hand"; "we want to force the flatscreen menu to open in VR essentially"). Two more
          # inline tests in the quick menu's input code: the select helper 0x156CB82 (VR hands: hand states; else the
          # Quick_Select read at 0x156CBDB) and 0x156CCF0, whose body is the VR-hands path (else 0x156E288).
-         'quick-select': (0x157255E, '04', '7f'), 'quick-vrpath': (0x15726D5, '04', '7f'),
-         'hands': (0x512951, '0f94c0', '32c090'),
+         'quick-select': (0x156A28E, '04', '7f'), 'quick-vrpath': (0x156A405, '04', '7f'),
+         'hands': (0x50CCB1, '0f94c0', '32c090'),
          # dev.13, 2026-11-14: the user landed, pressed launch, and the game never asked for Ship_Thrust 0x1B. The launch
          # helper 0x17B10E0 has the same VR rule as fire: with the hand controllers as the input and the hand rule byte
          # app+0x30E991 set, it answers from the in-world throttle (ship+0x76A4 > 0) instead of the action. jne -> jmp.
@@ -118,12 +118,12 @@ SITES = {'steering': (0x17996D3, '0f84', '90e9'), 'throttle': (0x1799A97, '74', 
          # movss xmm1,[rdx+0x76A4]; xorps; comiss -> cmp dword [rdx+0x76A4],0; nop; jle action; nop; mov al,1; ret.
          # A positive float is a positive dword, so the test is the game's `> 0`. Every instruction start of the old
          # bytes (0x17B1121, 0x17B1129, 0x17B112C) is one in the new, so a thread stopped there resumes on whole code.
-         'launch': (0x17B7DA1, 'f30f108aa47600000f57c00f2fc8', '83baa476000000907e0890b001c3'),
+         'launch': (0x17AFAF1, 'f30f108aa47600000f57c00f2fc8', '83baa476000000907e0890b001c3'),
          # dev.13, user: "the pause menu pointer ... fixed in the pause menu card but can't be controlled". The stick
-         # moved the front end's pointer (+0x2360, 9,802 answers), then 0x90EC50 overwrote its position each frame from
+         # moved the front end's pointer (+0x2340, 9,802 answers), then 0x90EC50 overwrote its position each frame from
          # the VR hand ray (0x90ED10..0x90EE37, the controllers lying on the desk). je (no ray) -> nop; jmp, same rel32:
          # the ray never places the pointer, so the stick does. Held only while a game menu is up.
-         'menu-ray': (0x912DDC, '0f84', '90e9'),
+         'menu-ray': (0x90B84C, '0f84', '90e9'),
          # User 2026-11-15: "we need to solve how to take the quick menu from the hand mount in flight and render where we
          # want it" and "we almost need to run a duped copy of the quick menu on the target gui panel". In VR the quick
          # menu is the GUI at *(app+0x4DC790+0x21D8), drawn by the HUD manager (0x930590, VR only) at 0x930656 into GUI
@@ -131,39 +131,39 @@ SITES = {'steering': (0x17996D3, '0f84', '90e9'), 'throttle': (0x1799A97, '74', 
          # (dev.15 duplicated the wrong GUI, the 700x300 panel at app+0x731090: it was never drawn while the menu was
          # open.) The runtime draws the real one again right after the HUD's own frame (the card fixed in front of the
          # cockpit) and this site skips the hand copy: call -> 5-byte nop. Held only once that has drawn.
-         'quick-hand': (0x934716, 'e8d58f8aff', '0f1f440000'),
+         'quick-hand': (0x92D126, 'e805078bff', '0f1f440000'),
          # dev.19 2026-11-15, found by a Fable 5.2 agent and checked here: the VR quick menu is GUI layer 2, the game's
          # "QuickMenuUIGroup" node ([layers+0x4CF30], model UI_QUICKMENU.SCENE.MBIN). Each frame 0x94CD40 places it with
          # 0x94EF80(layers, &xf, kind 2), which at 0x94F054 bases the pose on the hand (pad type 4) or, otherwise, on
          # the game's own non-hands placement: a cockpit locator of the ship (node hash 0xB159171A), or head-anchored
          # if there is none. 4 -> 0x7F: the non-hands placement. Held only while the quick menu is open in VR and the
          # HOTAS binding opened it (user: "when the quick menu is called by the hotas binding").
-         'quick-front': (0x9530E6, '04', '7f')}
-_BLOCK_OF = {'steering': 0x17996BD, 'throttle': 0x1799A81, 'fire': 0x17F1DC2, 'hands': 0x512940, 'mayfire': 0x17F7150,
-             'quick-nav': 0x155E721, 'quick-branch': 0x1559D6E, 'quick-timer': 0x155E533,
-             'quick-select': 0x1572542, 'quick-vrpath': 0x15726B2, 'launch': 0x17B7D60, 'menu-ray': 0x912DD0,
-             'quick-hand': 0x93469F, 'quick-front': 0x9530CD}
+         'quick-front': (0x94BA66, '04', '7f')}
+_BLOCK_OF = {'steering': 0x179140D, 'throttle': 0x17917D1, 'fire': 0x17E9B12, 'hands': 0x50CCA0, 'mayfire': 0x17EEEA0,
+             'quick-nav': 0x1556451, 'quick-branch': 0x1551A9E, 'quick-timer': 0x1556263,
+             'quick-select': 0x156A272, 'quick-vrpath': 0x156A3E2, 'launch': 0x17AFAB0, 'menu-ray': 0x90B840,
+             'quick-hand': 0x92D0AF, 'quick-front': 0x94BA4D}
 # The mod's HUD in VR goes on the HUD's own main GUI, the layer the game fixes to the ship's nose (weapon heat, overheat
 # notice). Named by the wide test card survey and the user's screenshots, 0.2.7-dev.10, 2026-11-14: the card labelled
 # `0X9A715C GUI +0X7531C0` (1920x1080) sat in front of the cockpit. 0x9A7150: lea rcx, [rbx+0x20040]; call 0x1DD8C0, with
 # rbx the HUD object app+0x733180 (the identity the release already pins).
-HUD_LAYER_RETURN = 0x9ABADC
+HUD_LAYER_RETURN = 0x9A4349
 # The floating crosshair (user 2026-11-15: "an optional floating vr crosshair at the third hud layer 840x"): the HUD
 # object's 840x460 GUI (HUD+0x204C0, app+0x753640), drawn at 0x9AA2B2 in 0x9A9DA9 every frame in VR; the size of
 # VR UI layer 4, the game's "CrosshairParent" group (lab note 40). The mod draws its crosshair at that frame's centre.
-CROSSHAIR_RETURN = 0x9AEC37
+CROSSHAIR_RETURN = 0x9A74D1
 CROSSHAIR_GUI = 0x733230+0x204C0       # application: the HUD object, its 840x460 GUI (= 0x7536F0)
 HUD_LAYER_GUI = 0x733230+0x20040       # application: the HUD object, its main GUI (= 0x753270)
 # The ship HUD's texture path (the planet card in VR): kept for the survey's labels and as proof of the offsets.
-HUD_FRAME_RETURN_VR = 0x1DDC5B           # after the frame call inside the render-to-texture wrapper 0x1DDD70
+HUD_FRAME_RETURN_VR = 0x1DDD9B           # after the frame call inside the render-to-texture wrapper 0x1DDD70
 HUD_GUI = 0x733190+0x112D90+0x27C40      # application: HUD manager, its ship HUD, that HUD's GUI object (= 0x86DB60)
-HUD_PINS = {0x934E24: '488d8da0000000',  # lea rcx, [rbp+0xA0]: rbp is the HUD manager (app+0x7330E0)
-            0x934E30: '488d8d902d1100',  # lea rcx, [rbp+0x112D90]: the ship HUD, passed to its draw 0x9EF770
-            0x9F546C: '488b15e514580680bad4cd920000488d8e407c0200',  # app; cmp byte [app+0x92CDD4], 0; lea rcx, [rsi+0x27C40]
-            0x9F54D4: '7411488b96c08002004533c0e8bb867effeb05e804827eff',  # je flat; texture [rsi+0x280C0]; call wrapper; jmp; call frame
-            0x1DDC45: '0fb6be7d040000488bcec6867d04000000e895faffff',      # the wrapper's own frame call, same GUI object in rcx
-            0x9ABAD0: '488d8b40000200e8141c83ff',                           # lea rcx, [rbx+0x20040]; call frame: the ship-forward layer
-            0x9AEC2B: '488d8ec0040200e8b9ea82ff'}                           # lea rcx, [rsi+0x204C0]; call frame: the crosshair layer
+HUD_PINS = {0x92D81A: '488d8da0000000',  # lea rcx, [rbp+0xA0]: rbp is the HUD manager (app+0x7330E0)
+            0x92D826: '488d8d902d1100',  # lea rcx, [rbp+0x112D90]: the ship HUD, passed to its draw 0x9EF770
+            0x9EDC7C: '488b1525bb590680bab4cd920000488d8e407c0200',  # app; cmp byte [app+0x92CDB4], 0; lea rcx, [rsi+0x27C40]
+            0x9EDCE5: '7411488b96c08002004533c0e8eaff7effeb05e833fb7eff',  # je flat; texture [rsi+0x280C0]; call wrapper; jmp; call frame
+            0x1DDD85: '0fb6be7d040000488bcec6867d04000000e895faffff',      # the wrapper's own frame call, same GUI object in rcx
+            0x9A433D: '488d8b40000200e8e79483ff',                           # lea rcx, [rbx+0x20040]; call frame: the ship-forward layer
+            0x9A74C5: '488d8ec0040200e85f6383ff'}                           # lea rcx, [rsi+0x204C0]; call frame: the crosshair layer
 FLIGHT = ('steering', 'throttle')  # inside the piloted ship's update: the flight-thread writer serves them
 OTHER = ('fire', 'mayfire', 'launch')  # other functions: written with every thread held (the runtime's external writer)
 GLOBAL = ('hands', 'quick-nav', 'quick-branch', 'quick-timer', 'quick-select', 'quick-vrpath')  # outside the ship's own code: held only in flight, by FlatInput.hold()
@@ -178,8 +178,8 @@ def _pin(rva):
 
 
 def verify_mode(read, base):
-    """The game's own VR test still reads the field we read."""
-    return read(base+0x2CB225C, 7) == _pin(0x2CB225C)
+    """Pin the platform getter's RIP-relative address. Its +0x10 is the display mode."""
+    return read(base+0x1CBCA2, 7) == _pin(0x1CBCA2)
 
 
 def verify_input(read, base, names=FLIGHT):
@@ -266,7 +266,7 @@ def hands(base, read=None):
     return struct.unpack('<II', read(app+HANDS+HAND_STATES, 8))+struct.unpack('<I', read(app+HANDS+HANDS_MODE, 4))
 
 
-INPUT_MANAGER, PAD, HANDS_RULE, HUD_TO_TEXTURE = 0x95B0A8, 0x5F8, 0x30E9F2, 0x92CDD4
+INPUT_MANAGER, PAD, HANDS_RULE, HUD_TO_TEXTURE = 0x95B088, 0x638, 0x30E9F2, 0x92CDB4
 
 
 def pad(base, read=None):
@@ -290,15 +290,15 @@ QUICK_REQUEST, QUICK_BUSY, QUICK_MODE = 0xDB0, 0xDB1, 0xDB4   # manager: open re
 QUICK_SWAP = 0x30E9E0          # application byte: set, the opener is not Quick_Menu 0x17 (0x1570C85, 0x142126B: 0x2C in a ship)
 QUICK_GUI, QUICK_GUI_STATE, QUICK_GUI_FADE = 0x7305A0, 0xA68, 0xAB0
 PLAYER_FLAG, PLAYER_STATE, PLAYER_HOLD = 0x732538, 0x72B77C, HANDS+0x2C0   # 0x1575820: any of these set, the menu may not open
-GAME_STATE, HANDLES = 0x6F76964, 0x5480F40                      # module: game state (and +4); the handle table 0xA37F50 checks
-FRONTEND, FRONTEND_FLAG, FRONTEND_PAGE = 0x89BF78, 0x87FE2A, 0x896B38   # 0x1570CEC: the front end's own block
-QUICK_PINS = {0x33D46C: '4881c1b0ef8600e8288e2301',          # add rcx, 0x86EFB0; call 0x15762A0
-              0x15767CA: '4438a7b00d0000',                    # cmp byte [rdi+0xDB0], r12b: the request byte
-              0x1576812: '488d8fc00d00004489a7f0ea0000c787b40d000001000000c687b10d000001',  # the quick menu, mode = 1, changing = 1
-              0x1576635: '4438a1e0e93000',                    # cmp byte [app+0x30E9E0], r12b
-              0x157B1D9: '488b0d78b79f0580b93825730000756e83b97cb77200007565',            # the first two tests of "may open"
-              0x1517865: '8b8e680a0000',                      # mov ecx, [rsi+0xA68]: the drawing object's state
-              0x1520604: '498d5608f3410f1096b00a0000e8ca090000498d4e08'}                   # radial GUI at +8, fade at +0xAB0
+GAME_STATE, HANDLES = 0x6F897B4, 0x5478BD0                      # module: game state (and +4); the handle table 0xA37F50 checks
+FRONTEND, FRONTEND_FLAG, FRONTEND_PAGE = 0x89BF58, 0x87FE2A, 0x896B18   # 0x1570CEC: the front end's own block
+QUICK_PINS = {0x33997C: '4881c1b0ef8600e848462301',          # add rcx, 0x86EFB0; call 0x15762A0
+              0x156E4FA: '4438a7b00d0000',                    # cmp byte [rdi+0xDB0], r12b: the request byte
+              0x156E542: '488d8fc00d00004489a7f0ea0000c787b40d000001000000c687b10d000001',  # the quick menu, mode = 1, changing = 1
+              0x156E365: '4438a1e0e93000',                    # cmp byte [app+0x30E9E0], r12b
+              0x1572F09: '488b0d9868a10580b93825730000756e83b97cb77200007565',            # the first two tests of "may open"
+              0x150F5D5: '8b8e680a0000',                      # mov ecx, [rsi+0xA68]: the drawing object's state
+              0x1518354: '498d5608f3410f1096b00a0000e8ca090000498d4e08'}                   # radial GUI at +8, fade at +0xAB0
 
 
 def verify_quick(read, base):
@@ -338,31 +338,31 @@ def quick_menu(base, read=None):
 # with the byte app+0x30E96B set and input+0x58 clear the axes are zeroed (0x204620), and with the byte
 # [module+0x6EFE7E8]+0xCEC set the velocity step is skipped (0x2046C2).
 UI_CURSOR_X, UI_CURSOR_Y = 0xD1, 0xD2
-POINTER_VR_GATE, POINTER_SKIP_GLOBAL, POINTER_SKIP = 0x30E9CB, 0x6F08ED8, 0xCEC
-INPUT_GLOBAL = 0x537A9E0       # module: the input object the GUI code asks (expected: the manager at app+0x95AFB8)
+POINTER_VR_GATE, POINTER_SKIP_GLOBAL, POINTER_SKIP = 0x30E9CB, 0x6F1BD08, 0xCEC
+INPUT_GLOBAL = 0x53726E0       # module: the input object the GUI code asks (expected: the manager at app+0x95AFB8)
 GUI_INPUT, GUI_OWN_INPUT = 0x168, 0x468
-POINTER_PINS = {0x1DD713: '488db1680100004438b968040000',   # lea rsi, [rcx+0x168]; cmp byte [rcx+0x468], r15b
-                0x20435F: '488b0d7a661705',                 # mov rcx, [module+0x5370350]
-                0x2043A4: 'bad1000000', 0x2043C3: '488b01ff5028', 0x2043D3: 'bad2000000',   # UI_CursorX, slot +0x28, UI_CursorY
-                0x204430: '83781005751d488b051b25d70680b8cbe9300000740d807b580075070f57ff450f57d2',  # the headset test that zeroes the axes
-                0x2044B0: '488b05214ad006', 0x2044D2: '80b8ec0c000000',                      # the skip byte
-                0x2054AC: 'f30f58430cf30f584b10', 0x2054CD: 'f30f11430cf30f114b10',          # position += velocity
-                0x205650: 'ba3b000000', 0x20566F: '488b01ff5020',                            # Fe_Select through slot +0x20
-                0x1B7B8D: '4881c1f0f98700',                  # add rcx, 0x87F9F0: the front end, its render 0x91B2C0
-                0x91B39B: '4c8dbf60230000'}                  # lea r15, [rdi+0x2360]: the front end's pointer input
+POINTER_PINS = {0x1DD853: '488db1680100004438b968040000',   # lea rsi, [rcx+0x168]; cmp byte [rcx+0x468], r15b
+                0x20446F: '488b0d6ae21605',                 # mov rcx, [module+0x5370350]
+                0x2044B4: 'bad1000000', 0x2044D3: '488b01ff5028', 0x2044E3: 'bad2000000',   # UI_CursorX, slot +0x28, UI_CursorY
+                0x204540: '83781005751d488b055b52d80680b8cbe9300000740d807b580075070f57ff450f57d2',  # the headset test that zeroes the axes
+                0x2045C0: '488b054177d106', 0x2045E2: '80b8ec0c000000',                      # the skip byte
+                0x205549: 'f30f58430cf30f584b10', 0x20556A: 'f30f11430cf30f114b10',          # position += velocity
+                0x2056ED: 'ba3b000000', 0x20570C: '488b01ff5020',                            # Fe_Select through slot +0x20
+                0x1B7D0A: '4881c1f0f98700',                  # add rcx, 0x87F9F0: the front end, its render 0x91B2C0
+                0x913E08: '4c8dbf40230000'}                  # lea r15, [rdi+0x2340]: the front end's pointer input
 
 
 QUICK_PANEL, QUICK_PANEL_FADE = QUICK_GUI+0xBA0, QUICK_GUI+0x15F0   # a 700x300 panel GUI and its fade (not the VR menu)
 QUICK_VR, QUICK_VR_SHOWN, QUICK_VR_GUI = 0x4DC830, 0x1984, 0x21D8      # application: the HUD manager's VR menu block;
                                                                        # its draw flag; the quick menu GUI pointer
-GUI_FRAME = 0x1DD6F0           # NGui render frame(gui): what draws the panel at 0x151B53C and the HUD at 0x9A7157
-FRONTEND, FRONTEND_POINTER = 0x87F9F0, 0x2360                 # application: the front end; its pointer input object
-GUI_MANAGER, DEFAULT_POINTER, CURRENT_POINTER = 0x95C920, 0xA0, 0x661C470   # app, the manager's desktop pointer; module
-CURSOR_SPEEDS, TIME_SCALES = (0x30E910, 0x30E914), (0x724A000, 0x724A00C)   # application ints; module floats (0x204530)
+GUI_FRAME = 0x1DD830           # NGui render frame(gui): what draws the panel at 0x151B53C and the HUD at 0x9A7157
+FRONTEND, FRONTEND_POINTER = 0x87F9F0, 0x2340                 # application: the front end; its pointer input object
+GUI_MANAGER, DEFAULT_POINTER, CURRENT_POINTER = 0x95C900, 0xA0, 0x6614130   # app, the manager's desktop pointer; module
+CURSOR_SPEEDS, TIME_SCALES = (0x30E910, 0x30E914), (0x725CE18, 0x725CE24)   # application ints; module floats (0x204530)
 MENU_CARD = (1920., 1080.)     # the pause menu card's pointer space: it opens at the centre, (960, 540) (dev.15 probe)
 
 
-VR_UI = 0x92CDD4                 # application byte: the VR interface is up (0x93761A, 0x9A4FB0)
+VR_UI = 0x92CDB4                 # application byte: the VR interface is up (0x93761A, 0x9A4FB0)
 
 
 def quick_menu_state(base, read=None):
@@ -377,10 +377,10 @@ def quick_menu_state(base, read=None):
 # dev.16 2026-11-15: the copy never drew and the log could not say why. These frame calls draw GUIs that live outside
 # the application object, so the test card survey labels them by return address alone: 0x93061D and 0x93065B are the
 # HUD manager's VR draws (a card, and layer 7: the quick menu), 0x12EA447 and 0x132CBF4 two others.
-HEAP_GUI_FRAMES = frozenset((0x9346DD, 0x93471B, 0x12EFA37, 0x1332234))
+HEAP_GUI_FRAMES = frozenset((0x92D0ED, 0x92D12B, 0x12E78A7, 0x132A091))
 
 
-LAYERS, LAYER_COUNT, LAYER_SIZE = 0x8DF7E0, 12, 0x490   # application: the VR UI layer records (0x943670 begins one)
+LAYERS, LAYER_COUNT, LAYER_SIZE = 0x8DF7C0, 12, 0x490   # application: the VR UI layer records (0x943670 begins one)
 
 
 def layer_records(base, read=None):

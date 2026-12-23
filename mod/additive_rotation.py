@@ -21,7 +21,7 @@ from newtonian_runtime import profile_class
 from hotas_settings import PROFILE_KEYS, parse_token
 
 MAX_LEASE_MS = 50
-BUILD_SHA256 = '6b656b4f213c0f310e5a5b89f684829913f21812b67cae8aa846c480d0f12521'
+BUILD_SHA256 = 'e760e04112b3292aeba05d7ff5bcea2e7c2b2941956c30b748decc51ace83cd2'
 FIGHTER_ENDPOINTS = {'pitch_negative': 1.1641868352890015, 'pitch_positive': -1.1641868352890015,
                      'yaw_negative': -1., 'yaw_positive': 1.}
 # T90: per-class rotation shaping (Flight Tuning > Rotation): top pitch/yaw/roll rate multipliers
@@ -107,7 +107,7 @@ def capture_identity(runtime):
     bridge = runtime.newtonian
     base = int(runtime.pm.process_base.lpBaseOfDll)
     return {'exe_sha256': EXPECTED_SHA, 'file_version': '187408',
-            'steam_buildid': '27085133', 'process_id': os.getpid(),
+            'steam_buildid': None, 'process_id': os.getpid(),
             'fixture': _copy(bridge.fixture),
             'engine_pins': read_engine_pins(runtime.pm, bridge.fixture['ship']),
             'mode_pins': read_mode_pins(runtime.pm, base),
@@ -215,7 +215,7 @@ def get_runtime_profile(identity, request=None):
     """
     request = DEFAULT_REQUEST if request is None else request
     if (identity.get('exe_sha256') != BUILD_SHA256 or identity.get('file_version') != '187408'
-            or identity.get('steam_buildid') != '27085133'):
+            or identity.get('steam_buildid') is not None):
         raise ValueError('unsupported additive rotation game build')
     # An unknown class flies the Solar profile (profile_class); native-only classes keep their own id and stay native.
     raw_class = identity.get('fixture', {}).get('ship_class')

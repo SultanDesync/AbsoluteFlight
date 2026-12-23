@@ -24,13 +24,13 @@ import struct
 
 import capstone as cs
 
-BLOCK_RVA = 0x156C923
-BLOCK_END = 0x156CB2D  # just after `call 0x1794770` (Eject)
-BLOCK_SHA256 = '0e186ff6ab03dc4ed65be012747e370d4b5f087190b3883d78b305dce2416846'
-FAIL_RVA = 0x15712A4   # the handler's common exit: the block's `je` (no player ship) and `jmp` (refused)
-EJECT_RVA = 0x1794770
-EJECT_CALL = 0x156CB28  # the block's `call EJECT_RVA`
-REFUSAL_RVA = 0x155BF80  # eject refusal text, or null when allowed (the quick menu's own test)
+BLOCK_RVA = 0x1564653
+BLOCK_END = 0x156485D  # just after `call 0x1794770` (Eject)
+BLOCK_SHA256 = '78941444ee0162b52e582e492148ae3874c1777bc3e97033115b0cd75d7cf098'
+FAIL_RVA = 0x1568FD4   # the handler's common exit: the block's `je` (no player ship) and `jmp` (refused)
+EJECT_RVA = 0x178C4C0
+EJECT_CALL = 0x1564858  # the block's `call EJECT_RVA`
+REFUSAL_RVA = 0x1553CB0  # eject refusal text, or null when allowed (the quick menu's own test)
 ALLOWED = bytes.fromhex('31 c0 0f 1f 00')  # xor eax, eax; nop: in place of the block's `call REFUSAL_RVA`
 ACTION = 0x41          # cGcQuickMenuActions.ShipEject
 FRAME_SIZE = 0x5000    # the block's RBP locals reach rbp+0x4000

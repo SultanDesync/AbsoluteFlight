@@ -18,18 +18,18 @@ import struct
 import native_alarms
 from native_roll_patch import Code, K
 
-SITE_RVA = 0x178DB12
-ORIGINAL = bytes.fromhex('e8d9a67201')
-SETTER_RVA = 0x2EB81F0
+SITE_RVA = 0x1785862
+ORIGINAL = bytes.fromhex('e809597201')
+SETTER_RVA = 0x2EAB170
 POST_EVENT_EXPORT = native_alarms.POST_EVENT_EXPORT
 POST_EVENT_RVA = native_alarms.POST_EVENT_RVA
 SHIP_OBJECT = native_alarms.SHIP_OBJECT  # 0x6268: [ship+0x6268] AkGameObjectID
 PostEvent = native_alarms.PostEvent
 
 PINS = {
-    0x178DAB2: 'f30f108ec8620000488d55d0488b0d938e7e05410f28d04c8b8e686200004881',
-    0x2EB81F0: '48895c241048896c24184889742420574883ec50498bd90f29742440488bea48',
-    0x321EB40: '488bc44889580848896810488970184c89702041574883ec704533d2498bf141',
+    0x1785802: 'f30f108ec8620000488d55d0488b0d933f8005410f28d04c8b8e686200004881',
+    0x2EAB170: '48895c241048896c24184889742420574883ec50498bd90f29742440488bea48',
+    0x3212AD0: '488bc44889580848896810488970184c89702041574883ec704533d2498bf141',
 }
 
 BLOCK = 0x400
@@ -58,7 +58,7 @@ def verify(read, base, *, site=True):
         if read(base + rva, len(expected)) != expected:
             return False
     # Pin [rsi + 0x6268] instruction at 0x178DAC9 (offset +0x17 inside 0x178DAB2 pin: 4c 8b 8e <disp32>)
-    load_obj = read(base + 0x178DAC9, 7)
+    load_obj = read(base + 0x1785819, 7)
     if load_obj[:3] != b'\x4c\x8b\x8e' or struct.unpack_from('<I', load_obj, 3)[0] != SHIP_OBJECT:
         return False
     if site and read(base + SITE_RVA, len(ORIGINAL)) != ORIGINAL:

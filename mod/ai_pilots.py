@@ -17,19 +17,19 @@ import math
 import struct
 import threading
 
-APP_GLOBAL = 0x6F76958
+APP_GLOBAL = 0x6F897A8
 TABLE_FROM_DATA = 0x4CD620 + 0x2009A0 + 0x60
 PINS = {
     # mov rcx,[NMS+0x6F60828]; add rcx,0x4CD580; call cGcSimulation::Construct
-    0x1B3C57: bytes.fromhex('488b0dfa2cdc064881c120d64c00e866352301'),
+    0x1B3DE7: bytes.fromhex('488b0dba59dd064881c120d64c00e846b12201'),
     # lea rcx,[rdi+0x2009A0]; call cGcAISpaceshipManager::Construct
-    0x13E756A: bytes.fromhex('488d8fa0092000e89a273700'),
+    0x13DF2DA: bytes.fromhex('488d8fa0092000e87a273700'),
     # call LoadAttackTable; xor r12d,r12d; mov [rbx+0x60],rax
-    0x1759D3A: bytes.fromhex('e841e600004533e448894360'),
+    0x1751A8A: bytes.fromhex('e841e600004533e448894360'),
     # follower reads MaxSpeed +0x24, MaxSpeedBrake +0x28, DirectionBrake +0x18
-    0x17C9274: bytes.fromhex('f3450f105624450f2fc20f5900f3450f107628f3450f107e18'),
-    0x17C92C5: bytes.fromhex('f3410f10561c'),  # Falloff +0x1C
-    0x17C933E: bytes.fromhex('f3410f596620'),  # Force +0x20
+    0x17C0FC4: bytes.fromhex('f3450f105624450f2fc20f5900f3450f107628f3450f107e18'),
+    0x17C1015: bytes.fromhex('f3410f10561c'),  # Falloff +0x1C
+    0x17C108E: bytes.fromhex('f3410f596620'),  # Force +0x20
 }
 # cGcShipAIAttackDataTable dynamic arrays: (pointer offset, element stride). Count is i32 at +8.
 ARRAYS = {'behaviour': (0x40, 0xD0), 'engine': (0x60, 0x48)}

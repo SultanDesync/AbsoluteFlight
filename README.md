@@ -1,11 +1,16 @@
-# Absolute Flight for No Man's Sky (0.4.1-beta)
+# Absolute Flight for No Man's Sky (0.4.1-gog.1)
 
 Your HOTAS, read 1:1 and fed straight into the ship's flight model. No vJoy, no Steam Input mapping,
 no controller emulation. Optional Sultan flight model with atmosphere flight, manual landing,
 ditching and crash damage.
 
-**Public beta:** open to anyone who wants to fly it. The features are set; expect some rough edges, and please send a support bundle
-with every report. Your feedback is what shapes the next builds.
+**GOG preview for Windows**
+This port is based on Absolute Flight 0.4.1-beta. One Windows GOG flight test
+covered the main menu, the pause menu and all six axes with the Sultan flight model.
+VR, Proton and Exocraft still need testing on GOG. Future game updates may require
+a separate GOG build.
+Use a backed-up save and keep multiplayer off during the first test. The GOG and Steam
+versions share bindings and tunings in `%LOCALAPPDATA%\AbsoluteHOTAS`.
 
 **Made with AI:** the code was written by AI coding agents under my direction. I designed it, directed
 the research and flew every feature. See [HOW-IT-WAS-MADE.md](HOW-IT-WAS-MADE.md) for who did what, and
@@ -16,33 +21,32 @@ new builds and tester chat. See "Reporting a problem" below.
 
 ## What you need
 
-- No Man's Sky on **Steam, build 187408** (Steam build id 27085133). On any other build the mod
+- No Man's Sky on **GOG, build 187408** (Galaxy build 60265751958738515). On any other build the mod
   stays off and the game plays as normal. If the pause menu's Options list looks wrong after a game update,
   delete `GAMEDATA\MODS\AbsoluteFlight\UI` until a new release catches up.
 - Windows 10 or 11, 64-bit.
 - Nothing else: Python and everything the mod needs come inside the zip. There's no launcher and nothing to run.
 
-Other builds, stores (GOG, Microsoft Store) and Linux/Steam Deck: see [PLATFORMS.md](PLATFORMS.md).
+For other versions, see [PLATFORMS.md](PLATFORMS.md).
 
 ## Install
 
-1. Open the game folder: in Steam, right-click **No Man's Sky > Manage > Browse local files**. It's the
+1. Open your GOG installation of No Man's Sky. Choose the
    folder with `Binaries` and `GAMEDATA` in it.
-2. Open the zip and drag both of its folders, **Binaries** and **GAMEDATA**, into the game folder. If
+2. If another mod already uses `Binaries\winmm.dll`, stop here and keep that file.
+3. Open the zip and drag both of its folders, **Binaries** and **GAMEDATA**, into the game folder. If
    Windows asks, choose to merge the folders.
 
 That adds two files, `Binaries\winmm.dll` and `Binaries\AbsoluteFlight-Proton.asi` (the Linux patch; it does
 nothing on Windows), and one folder, `GAMEDATA\MODS\AbsoluteFlight`. No game file is changed. The folder's `UI\SWITCHERPAGENEW.MBIN` adds the Absolute Flight button to the pause menu's Options
 list; if another mod changes that same file, only one of them wins.
 
-- Multiplayer can stay on. Online play is less tested than single player: if something misbehaves online,
-  try it with **Options > Network > Multiplayer: Off** and send a support bundle.
-- Steam Input can stay on, but don't bind your stick or throttle to game controls through it.
+- Avoid duplicate HOTAS bindings in external controller software.
   If the game also reads the HOTAS, the mod sees a conflict and hands those axes back to the game.
 
 ## Play
 
-1. Start No Man's Sky from Steam as usual. The mod loads with the game.
+1. Start No Man's Sky from GOG Galaxy or directly from `Binaries\NMS.exe`. The mod loads with the game.
 2. Open the Absolute Flight menu. In game: pause, then **Options > Absolute Flight**. From the main menu,
    before loading a save: **Options > Controls > Absolute Flight Setup** (at the bottom of the Controls page).
 3. Bind your stick axes and throttle under **Flight Axes**: select a binding, then move the axis.
@@ -66,7 +70,7 @@ play without it, rename `Binaries\winmm.dll` (for example to `winmm.dll.off`) an
 that build into. Your settings carry over. Don't run the old Play.bat with the new install in place: it would
 load the mod twice.
 
-## What's been flown
+## What's been flown on Steam
 
 Sultan's flight model has its own style for each ship class. Fighter, Explorer, Shuttle and Exotic have
 been flown and tuned. **Hauler, Living ship, Solar and Sentinel interceptor are untested**: their styles
@@ -137,7 +141,7 @@ support bundle only leaves your PC when you post it.
 
 1. In the game folder, delete `Binaries\winmm.dll`, `Binaries\AbsoluteFlight-Proton.asi` and
    `GAMEDATA\MODS\AbsoluteFlight`.
-2. To remove your settings, bindings, tunings and logs too, delete `%LOCALAPPDATA%\AbsoluteHOTAS`.
+2. Keep `%LOCALAPPDATA%\AbsoluteHOTAS` if you use the Steam version or want to keep your settings.
 
 Deleting `winmm.dll` alone already turns the mod off. Absolute Flight never changes the game's own files.
 
